@@ -1,0 +1,294 @@
+package com.phonecam.app.ui
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import com.phonecam.app.WebServer
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.phonecam.app.Found
+import com.phonecam.app.Net
+import com.phonecam.app.ViewerActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private enum class Search { SEARCHING, FOUND, EMPTY, NO_WIFI }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ClientScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    val keyboardOpen = WindowInsets.isImeVisible
+    LaunchedEffect(keyboardOpen) { if (!keyboardOpen) focus.clearFocus() }
+    val scope = rememberCoroutineScope()
+    var found by remember { mutableStateOf<List<Found>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    var offline by remember { mutableStateOf(false) }
+    var address by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+
+    fun search() {
+        if (searching) return
+        searching = true
+        scope.launch {
+            offline = withContext(Dispatchers.IO) { Net.localAddresses().isEmpty() }
+            found = withContext(Dispatchers.IO) { Net.discover() }
+            found.singleOrNull()?.let { if (address.isBlank()) address = "${it.host}:${it.port}" }
+            searching = false
+        }
+    }
+    LaunchedEffect(Unit) { search() }
+
+    val ready = address.isNotBlank() && code.length == 6
+    fun connect() {
+        if (!ready) return
+        focus.clearFocus()
+        val host = address.removePrefix("http://").trimEnd('/')
+        val withPort = if (':' in host) host else "$host:${WebServer.DEFAULT_PORT}"
+        context.startActivity(
+            Intent(context, ViewerActivity::class.java)
+                .putExtra(ViewerActivity.EXTRA_URL, "http://$withPort/#$code"),
+        )
+    }
+
+    Screen {
+        TopBar("Assistir", onBack, Modifier.entrance(0))
+        Text(
+            "Escolha a câmera e digite o código.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = Brand.Slate,
+            modifier = Modifier.entrance(1),
+        )
+
+        val status = when {
+            searching -> Search.SEARCHING
+            found.isNotEmpty() -> Search.FOUND
+            offline -> Search.NO_WIFI
+            else -> Search.EMPTY
+        }
+        AppCard(Modifier.entrance(2)) {
+            Text("Câmeras na rede", style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
+            AnimatedContent(
+                targetState = status,
+                transitionSpec = {
+                    (fadeIn(tween(Motion.MEDIUM, delayMillis = Motion.FAST)) + scaleIn(tween(Motion.MEDIUM, Motion.FAST), 0.96f)) togetherWith
+                        fadeOut(tween(Motion.FAST)) using SizeTransform(clip = false)
+                },
+                label = "search",
+            ) { current ->
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    when (current) {
+                        Search.SEARCHING -> Searching()
+                        Search.FOUND -> {
+                            found.forEach {
+                                val target = "${it.host}:${it.port}"
+                                Device(it.name, target, selected = address == target) { address = target }
+                            }
+                            AppButton(
+                                "Procurar de novo",
+                                onClick = { search() },
+                                kind = ButtonKind.TONAL,
+                                icon = AppIcons.Refresh,
+                            )
+                        }
+                        Search.EMPTY -> {
+                            Empty(AppIcons.Search, "Nenhuma câmera por aqui", "Confira se ela está ligada ou digite o endereço abaixo.")
+                            AppButton(
+                                "Procurar de novo",
+                                onClick = { search() },
+                                kind = ButtonKind.TONAL,
+                                icon = AppIcons.Refresh,
+                            )
+                        }
+                        Search.NO_WIFI -> {
+                            Empty(AppIcons.WifiOff, "Sem Wi-Fi", "Conecte-se à mesma rede do celular-câmera.")
+                            AppButton(
+                                "Abrir Wi-Fi",
+                                onClick = { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) },
+                            )
+                            AppButton(
+                                "Procurar de novo",
+                                onClick = { search() },
+                                kind = ButtonKind.TONAL,
+                                icon = AppIcons.Refresh,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        AppCard(Modifier.entrance(3)) {
+            Text("Endereço", style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
+            AddressField(address, onValueChange = { address = it.trim() }) {
+                focus.moveFocus(FocusDirection.Down)
+            }
+            Spacer(Modifier.height(4.dp))
+            Text("Código de acesso", style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
+            CodeInput(code, onValueChange = { code = it }, onDone = { connect() })
+        }
+
+        AppButton("Conectar", onClick = { connect() }, Modifier.entrance(4), enabled = ready, icon = AppIcons.Eye)
+    }
+}
+
+@Composable
+private fun Searching() {
+    Radar(size = 148.dp, coreSize = 60.dp) {
+        LensLogo(Modifier.size(60.dp), animate = false)
+    }
+    Text("Procurando câmeras…", style = MaterialTheme.typography.bodyMedium, color = Brand.Slate)
+}
+
+@Composable
+private fun Empty(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, message: String) {
+    IconBadge(icon, size = 64.dp)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Brand.Ink, textAlign = TextAlign.Center)
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = Brand.Slate, textAlign = TextAlign.Center)
+    }
+}
+
+/** Uma câmera encontrada. */
+@Composable
+private fun Device(name: String, target: String, selected: Boolean, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(16.dp)
+    val background by animateColorAsState(if (selected) Brand.Blue50 else Brand.White, tween(Motion.MEDIUM), label = "device")
+    val border by animateColorAsState(if (selected) Brand.Blue600 else Brand.Blue100, tween(Motion.MEDIUM), label = "deviceBorder")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .pressScale(source)
+            .clip(shape)
+            .background(background)
+            .border(1.5.dp, border, shape)
+            .selectable(selected, source, LocalIndication.current, role = Role.RadioButton, onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconBadge(AppIcons.Video, size = 44.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
+            Text(target, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = Brand.Slate)
+        }
+        val ring = if (selected) Color.Transparent else Brand.Blue100
+        Box(Modifier.size(28.dp).border(1.5.dp, ring, CircleShape), contentAlignment = Alignment.Center) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = selected,
+                enter = scaleIn(spring(dampingRatio = 0.5f)) + fadeIn(),
+                exit = scaleOut() + fadeOut(),
+            ) {
+                Box(Modifier.size(28.dp).background(Brand.Blue600, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(AppIcons.Check, contentDescription = null, tint = Brand.White, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddressField(value: String, onValueChange: (String) -> Unit, onNext: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(16.dp)
+    val glow by animateFloatAsState(if (focused) 1f else 0f, tween(300), label = "field")
+    val style = MaterialTheme.typography.titleMedium.copy(color = Brand.Ink, fontFeatureSettings = "tnum")
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        textStyle = style,
+        cursorBrush = SolidColor(Brand.Blue600),
+        interactionSource = source,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+        keyboardActions = KeyboardActions(onNext = { onNext() }),
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Endereço da câmera" },
+        decorationBox = { field ->
+            Row(
+                Modifier
+                    .clip(shape)
+                    .background(Brand.White)
+                    .border(1.5.dp + 0.5.dp * glow, lerp(Brand.Blue100, Brand.Blue600, glow), shape)
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(AppIcons.Globe, contentDescription = null, tint = Brand.Blue600, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(12.dp))
+                Box(Modifier.weight(1f)) {
+                    if (value.isEmpty()) {
+                        Text("192.168.0.10:5159", style = style, color = Brand.Slate.copy(alpha = 0.75f))
+                    }
+                    field()
+                }
+            }
+        },
+    )
+}

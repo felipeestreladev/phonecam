@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_title">PhoneCam</string>
+    <string name="tagline">Seu celular antigo vira um vigia.</string>
+    <string name="use_camera">Usar como câmera</string>
+    <string name="use_viewer">Assistir uma câmera</string>
+    <string name="code_title">Código de acesso</string>
+    <string name="url_title">No navegador, abra</string>
+    <string name="switch_camera">Trocar câmera</string>
+    <string name="rotate">Girar imagem</string>
+    <string name="new_code">Gerar novo código</string>
+    <string name="restart_on">Religar sozinho: LIGADO</string>
+    <string name="restart_off">Religar sozinho: desligado</string>
+    <string name="stop_server">Desligar vigia</string>
+    <string name="waiting">Esperando alguém assistir</string>
+    <string name="watching">Assistindo agora: %1$d</string>
+    <string name="no_wifi">Conecte ao Wi-Fi</string>
+    <string name="cameras_title">Câmeras na rede</string>
+    <string name="searching">Procurando…</string>
+    <string name="nothing_found">Nenhuma encontrada. Digite o endereço.</string>
+    <string name="search">Procurar de novo</string>
+    <string name="address_hint">192.168.0.10:5159</string>
+    <string name="code_hint">código de 6 números</string>
+    <string name="connect">Conectar</string>
+    <string name="fill_fields">Informe o endereço e os 6 números.</string>
+    <string name="reconnecting">Reconectando…</string>
+    <string name="mute">Silenciar</string>
+    <string name="unmute">Ouvir</string>
+    <string name="leave">Sair</string>
+    <string name="empty" />
+</resources>

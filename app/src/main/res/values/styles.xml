@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Base.Theme.PhoneCam" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/blue_600</item>
+        <item name="android:colorAccent">@color/blue_600</item>
+        <item name="android:statusBarColor">@color/mist</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@drawable/splash_window</item>
+    </style>
+
+    <style name="Theme.PhoneCam" parent="Base.Theme.PhoneCam" />
+</resources>

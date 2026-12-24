@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="blue_700">#1D4ED8</color>
+    <color name="blue_600">#2563EB</color>
+    <color name="blue_500">#3B82F6</color>
+    <color name="blue_100">#DBEAFE</color>
+    <color name="mist">#F4F8FF</color>
+    <color name="ink">#0B1B3F</color>
+    <color name="slate">#5B6B8C</color>
+    <color name="danger_text">#B91C1C</color>
+    <color name="danger_soft">#FEE2E2</color>
+
+    <style name="Theme.Lite" parent="android:style/Theme.Holo.Light.NoActionBar">
+        <item name="android:windowBackground">@color/mist</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+    </style>
+
+    <style name="Page">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">18dp</item>
+    </style>
+
+    <style name="Card">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">14dp</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">16dp</item>
+        <item name="android:background">@drawable/card</item>
+    </style>
+
+    <style name="Title">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Note">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/slate</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:gravity">center</item>
+    </style>
+
+    <style name="Action">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/blue_700</item>
+        <item name="android:background">@drawable/button_tonal</item>
+    </style>
+
+    <style name="Action.Primary">
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:background">@drawable/button_primary</item>
+    </style>
+
+    <style name="Action.Danger">
+        <item name="android:textColor">@color/danger_text</item>
+        <item name="android:background">@drawable/button_danger</item>
+    </style>
+
+    <style name="Field">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textColorHint">#8A97B5</item>
+        <item name="android:background">@drawable/field</item>
+    </style>
+</resources>

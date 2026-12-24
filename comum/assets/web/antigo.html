@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<!-- Cliente para aparelhos e navegadores antigos: só ES5 e CSS básico. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhoneCam</title>
+<style>
+  * { -webkit-box-sizing: border-box; box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #F4F8FF; color: #0B1B3F; font: 16px/1.45 Roboto, "Segoe UI", sans-serif; text-align: center; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  .card { background: #fff; border-radius: 24px; padding: 20px; box-shadow: 0 8px 24px rgba(37, 99, 235, .14); }
+  .logo { width: 88px; height: 88px; margin: 24px auto 12px; display: block; }
+  h1 { font-size: 28px; }
+  .sub { color: #5B6B8C; margin-bottom: 18px; }
+  input { width: 100%; height: 58px; border: 2px solid #DBEAFE; border-radius: 16px; background: #fff; outline: 0;
+          color: #0B1B3F; text-align: center; font-size: 28px; font-weight: bold; letter-spacing: 8px;
+          -webkit-appearance: none; -webkit-transition: border-color .3s; transition: border-color .3s; }
+  input:focus { border-color: #2563EB; }
+  button { border: 0; border-radius: 16px; min-height: 52px; padding: 0 22px; font-size: 16px; font-weight: bold;
+           background: #DBEAFE; color: #1D4ED8; cursor: pointer; }
+  .go { width: 100%; margin-top: 14px; background: #2563EB; color: #fff;
+        background: -webkit-linear-gradient(left, #1D4ED8, #3B82F6); background: linear-gradient(90deg, #1D4ED8, #3B82F6); }
+  #error { min-height: 26px; padding-top: 8px; color: #B91C1C; font-weight: bold; font-size: 14px; }
+  .top { overflow: hidden; margin-bottom: 12px; text-align: left; }
+  .top b { font-size: 20px; line-height: 34px; }
+  .tag { float: right; height: 34px; line-height: 34px; padding: 0 14px; border-radius: 99px; background: #fff;
+         font-size: 13px; font-weight: bold; box-shadow: 0 4px 12px rgba(37, 99, 235, .15); }
+  .tag i { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 5px; background: #10B981; }
+  .tag.off i { background: #EF4444; }
+  .frame { background: #fff; border-radius: 24px; padding: 12px; min-height: 200px;
+           box-shadow: 0 8px 24px rgba(37, 99, 235, .14); }
+  .frame img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border-radius: 16px; }
+  .bar { margin-top: 14px; }
+  .bar button { margin: 0 6px 8px; }
+  .bar .out { background: #FEE2E2; color: #B91C1C; }
+  .hide { display: none; }
+</style>
+</head>
+<body>
+<main id="login">
+  <svg class="logo" viewBox="0 0 108 108"><rect width="108" height="108" rx="26" fill="#2563EB"/><path d="M32.8 37.8A30 30 0 0 1 75.2 37.8" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><circle cx="54" cy="59" r="18" fill="none" stroke="#fff" stroke-width="8"/><circle cx="54" cy="59" r="8" fill="#fff"/><circle cx="57" cy="56" r="2.6" fill="#2563EB"/></svg>
+  <h1>PhoneCam</h1>
+  <p class="sub">Digite o código que aparece no celular-câmera.</p>
+  <form class="card" id="form">
+    <input id="code" type="tel" maxlength="6" autocomplete="off">
+    <div id="error"></div>
+    <button class="go" type="submit">Conectar</button>
+  </form>
+</main>
+<main id="watch" class="hide">
+  <div class="top"><span class="tag" id="tag"><i></i><span id="clock">00:00</span></span><b>PhoneCam</b></div>
+  <div class="frame"><img id="a" alt=""><img id="b" alt="" class="hide"></div>
+  <div class="bar">
+    <button id="sound" type="button">Ouvir</button>
+    <button id="leave" type="button" class="out">Sair</button>
+  </div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var code = '', token = '', failures = 0, run = 0, since = 0;
+  var shown = $('a'), hidden = $('b'), audio = null, context = null, reader = null;
+
+  function enter(value, quiet) {
+    var request = new XMLHttpRequest();
+    request.open('GET', '/entrar?c=' + encodeURIComponent(value) + '&t=' + new Date().getTime());
+    request.onreadystatechange = function () {
+      if (request.readyState !== 4) return;
+      var answer = null;
+      try { answer = JSON.parse(request.responseText); } catch (e) {}
+      if (answer && answer.k) return start(value, answer.k);
+      if (quiet && !answer) return setTimeout(function () { if (code) enter(code, true); }, 2000);
+      stop(answer ? answer.erro : 'Não achei o celular-câmera.');
+    };
+    request.send();
+  }
+
+  function start(value, key) {
+    var again = token !== '';
+    code = value;
+    token = key;
+    failures = 0;
+    run++;
+    if (!again) since = new Date().getTime();
+    silence();
+    $('login').className = 'hide';
+    $('watch').className = '';
+    next(run);
+  }
+
+  function stop(message) {
+    code = token = '';
+    run++;
+    silence();
+    $('watch').className = 'hide';
+    $('login').className = '';
+    $('error').textContent = message || '';
+  }
+
+  // Carrega a próxima foto escondida e só então troca: assim a imagem não pisca.
+  function next(mine) {
+    if (mine !== run) return;
+    var picture = hidden;
+    picture.onload = function () {
+      if (mine !== run) return;
+      failures = 0;
+      $('tag').className = 'tag';
+      picture.className = '';
+      shown.className = 'hide';
+      hidden = shown;
+      shown = picture;
+      setTimeout(function () { next(mine); }, 60);
+    };
+    picture.onerror = function () {
+      if (mine !== run) return;
+      $('tag').className = 'tag off';
+      // O servidor pode ter reiniciado: depois de umas falhas, entra de novo com o mesmo código.
+      if (++failures >= 3) return enter(code, true);
+      setTimeout(function () { next(mine); }, 1000);
+    };
+    picture.src = '/foto.jpg?k=' + token + '&t=' + new Date().getTime();
+  }
+
+  function silence() {
+    if (reader) { reader.cancel(); reader = null; }
+    if (context) { context.close(); context = null; }
+    if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); audio = null; }
+    $('sound').textContent = 'Ouvir';
+  }
+
+  // Navegador novo toca o som assim que chega; o antigo usa o player comum, com um pouco de atraso.
+  function listen() {
+    var url = '/som.wav?k=' + token;
+    var Context = window.AudioContext || window.webkitAudioContext;
+    $('sound').textContent = 'Silenciar';
+    if (!Context || !window.fetch || !window.ReadableStream) {
+      audio = new Audio(url);
+      audio.play();
+      return;
+    }
+    var mine = context = new Context(), when = 0, rest = new Uint8Array(0), header = 44;
+    fetch(url).then(function (response) {
+      if (context !== mine) return;
+      var source = reader = response.body.getReader();
+      (function pull() {
+        source.read().then(function (part) {
+          if (part.done || context !== mine) return;
+          var bytes = new Uint8Array(rest.length + part.value.length);
+          bytes.set(rest);
+          bytes.set(part.value, rest.length);
+          if (header) { var cut = Math.min(header, bytes.length); bytes = bytes.subarray(cut); header -= cut; }
+          var count = bytes.length >> 1;
+          rest = new Uint8Array(bytes.subarray(count * 2));
+          if (count) {
+            var sound = mine.createBuffer(1, count, 16000), channel = sound.getChannelData(0);
+            var view = new DataView(bytes.buffer, bytes.byteOffset, count * 2);
+            for (var i = 0; i < count; i++) channel[i] = view.getInt16(i * 2, true) / 32768;
+            when = Math.max(when, mine.currentTime + 0.08);
+            if (when - mine.currentTime < 0.8) {
+              var node = mine.createBufferSource();
+              node.buffer = sound;
+              node.connect(mine.destination);
+              node.start(when);
+              when += sound.duration;
+            }
+          }
+          pull();
+        });
+      })();
+    });
+  }
+
+  setInterval(function () {
+    if (!token) return;
+    var total = Math.floor((new Date().getTime() - since) / 1000);
+    var two = function (n) { return (n < 10 ? '0' : '') + n; };
+    var days = Math.floor(total / 86400), hours = Math.floor(total / 3600) % 24;
+    var rest = two(Math.floor(total / 60) % 60) + ':' + two(total % 60);
+    $('clock').textContent = days ? days + 'd ' + two(hours) + ':' + rest : (hours ? hours + ':' : '') + rest;
+  }, 500);
+
+  $('form').onsubmit = function (event) {
+    event.preventDefault();
+    var value = $('code').value.replace(/\D/g, '');
+    if (value.length !== 6) { $('error').textContent = 'Digite os 6 números do código.'; return; }
+    $('error').textContent = '';
+    enter(value);
+  };
+  $('sound').onclick = function () { if (audio || context) silence(); else listen(); };
+  $('leave').onclick = function () { history.replaceState && history.replaceState(null, '', location.pathname); stop(''); };
+
+  var fromLink = location.hash.slice(1);
+  if (/^\d{6}$/.test(fromLink)) { $('code').value = fromLink; enter(fromLink); }
+})();
+</script>
+</body>
+</html>

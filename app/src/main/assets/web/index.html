@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<script>
+  // Navegador antigo, sem WebRTC ou sem a sintaxe nova: vai para a versão simples.
+  (function () {
+    var modern = window.RTCPeerConnection && window.WebSocket;
+    if (modern) { try { new Function('var a; a?.b'); } catch (e) { modern = false; } }
+    if (!modern) location.replace('/antigo' + location.hash);
+  })();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
+<meta name="theme-color" content="#F4F8FF">
+<title>PhoneCam</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%231D4ED8'/%3E%3Cstop offset='.5' stop-color='%233B82F6'/%3E%3Cstop offset='1' stop-color='%2338BDF8'/%3E%3C/linearGradient%3E%3Crect width='108' height='108' rx='26' fill='url(%23g)'/%3E%3Cpath d='M32.8,37.8A30,30 0 0 1 75.2,37.8' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round'/%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M32,59a22,22 0 1 0 44,0a22,22 0 1 0-44,0zM40,59a14,14 0 1 0 28,0a14,14 0 1 0-28,0z'/%3E%3Ccircle cx='54' cy='59' r='8' fill='%23fff'/%3E%3Ccircle cx='57' cy='56' r='2.6' fill='%232563EB'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --blue-700: #1D4ED8;
+    --blue-600: #2563EB;
+    --blue-500: #3B82F6;
+    --sky: #38BDF8;
+    --blue-100: #DBEAFE;
+    --mist: #F4F8FF;
+    --white: #FFFFFF;
+    --ink: #0B1B3F;
+    --slate: #5B6B8C;
+    --live: #10B981;
+    --danger: #EF4444;
+    --danger-text: #B91C1C;
+    --brand: linear-gradient(135deg, #1D4ED8, #3B82F6 52%, #38BDF8);
+    --shadow: 0 12px 32px rgba(37, 99, 235, .12), 0 2px 6px rgba(37, 99, 235, .08);
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    --spring: cubic-bezier(.34, 1.56, .64, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  html { height: 100%; background: var(--mist); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    min-height: 100%; color: var(--ink);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer;
+           -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  button:focus-visible { outline: 3px solid var(--blue-600); outline-offset: 3px; }
+  svg { display: block; }
+  .icon { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2;
+          stroke-linecap: round; stroke-linejoin: round; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* ---------- marca ---------- */
+  .mark .arc { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; }
+  .mark .ring, .mark .pupil { fill: #fff; }
+  .mark .glint { fill: var(--blue-600); }
+  .mark .ring, .mark .pupil, .mark .glint { transform-origin: 54px 59px; }
+
+  /* ---------- entrada ---------- */
+  #login {
+    position: relative; isolation: isolate; min-height: 100vh; min-height: 100dvh; overflow: hidden; display: grid; place-items: center;
+    padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+             max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    background:
+      radial-gradient(90% 55% at 0% 0%, rgba(56, 189, 248, .17), transparent 70%),
+      radial-gradient(80% 50% at 100% 100%, rgba(37, 99, 235, .11), transparent 70%),
+      var(--mist);
+  }
+  .shell { width: min(390px, 100%); display: flex; flex-direction: column; align-items: center; }
+
+  .hero { position: relative; display: grid; place-items: center; margin-bottom: 22px; }
+  .logo { --size: 112px; position: relative; width: var(--size); height: var(--size); }
+  .tile { position: absolute; inset: 0; border-radius: 26%; background: var(--brand);
+          box-shadow: 0 18px 36px rgba(37, 99, 235, .28), inset 0 1px 0 rgba(255, 255, 255, .28); }
+  .logo .mark { position: relative; width: 100%; height: 100%; overflow: visible; }
+  .iris { transition: transform 250ms var(--ease); }
+
+  /* anéis concêntricos com a lente (54, 59) */
+  .orbit { position: absolute; left: 50%; top: 54.6%; width: 0; height: 0; z-index: -1; pointer-events: none; }
+  .orbit i { position: absolute; border-radius: 50%; border: 1.5px solid rgba(37, 99, 235, var(--a));
+             width: calc(var(--size) * var(--d)); height: calc(var(--size) * var(--d));
+             left: calc(var(--size) * var(--d) / -2); top: calc(var(--size) * var(--d) / -2); }
+  .orbit i:nth-child(1) { --d: 1.7; --a: .15; }
+  .orbit i:nth-child(2) { --d: 2.55; --a: .10; }
+  .orbit i:nth-child(3) { --d: 3.55; --a: .07; }
+  .orbit i:nth-child(4) { --d: 4.7; --a: .045; }
+  .orbit b { position: absolute; width: var(--size); height: var(--size); left: calc(var(--size) / -2);
+             top: calc(var(--size) / -2); border-radius: 50%; border: 2px solid var(--sky); opacity: 0; }
+
+  .panel { position: relative; z-index: 1; width: 100%; text-align: center; }
+  h1 { font-size: 34px; line-height: 1.1; font-weight: 800; letter-spacing: -.025em; }
+  .lead { color: var(--slate); margin: 8px auto 22px; max-width: 30ch; text-wrap: balance; }
+
+  form { background: var(--white); border-radius: 24px; padding: 22px 18px 18px; box-shadow: var(--shadow); }
+  .code { position: relative; display: flex; gap: 7px; }
+  .code input {
+    position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; border: 0; outline: 0; padding: 0;
+    background: transparent; color: transparent; caret-color: transparent; font-size: 16px; text-align: center;
+    border-radius: 16px; cursor: text; -webkit-appearance: none; appearance: none;
+  }
+  .code input::selection { background: transparent; color: transparent; }
+  .box {
+    position: relative; flex: 1; min-width: 0; height: 58px; display: grid; place-items: center;
+    border-radius: 16px; background: var(--mist); box-shadow: inset 0 0 0 1.5px var(--blue-100);
+    font-size: 28px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums;
+    transition: box-shadow 300ms ease, background-color 300ms ease, color 300ms ease;
+  }
+  .box:nth-child(5) { margin-left: 9px; }
+  .box.filled { background: var(--white); box-shadow: inset 0 0 0 1.5px var(--blue-500), 0 6px 14px rgba(37, 99, 235, .12); }
+  /* Casa da vez: borda azul que só aparece e some suavemente. */
+  .box.active { background: var(--white); box-shadow: inset 0 0 0 1.5px var(--blue-100); }
+  .box::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid #2563EB;
+                opacity: 0; pointer-events: none; transition: opacity 300ms ease; }
+  .box.active::after { opacity: 1; }
+  .box span { animation: fade 250ms ease; }
+  @keyframes fade { from { opacity: 0; } }
+  .code.bad .box { background: #FEF2F2; box-shadow: inset 0 0 0 2px var(--danger); color: var(--danger-text); }
+  .code.bad .box::after { display: none; }
+
+  #error { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px;
+           padding: 8px 0; font-size: 14px; line-height: 1.35; font-weight: 600; color: var(--danger-text); }
+  #error:not(:empty)::before {
+    content: "!"; flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--danger); color: #fff; font-size: 12px; font-weight: 800;
+  }
+  #error:not(:empty) { animation: rise 250ms var(--ease); }
+
+  .go { position: relative; overflow: hidden; width: 100%; height: 56px; border-radius: 16px; color: #fff;
+        font-size: 17px; font-weight: 700; background: linear-gradient(135deg, var(--blue-700), var(--blue-600));
+        box-shadow: 0 10px 22px rgba(37, 99, 235, .28), inset 0 1px 0 rgba(255, 255, 255, .22);
+        transition: transform 150ms var(--spring), box-shadow 150ms; }
+  .go::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; pointer-events: none;
+               background: linear-gradient(100deg, transparent, rgba(125, 211, 252, .55), transparent);
+               transform: translateX(-120%); }
+  .go.ready::after { animation: sheen 700ms var(--ease); }
+  .go:active { transform: scale(.96); }
+
+  .hint { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 18px;
+          color: var(--slate); font-size: 13px; }
+  .hint .icon { width: 18px; height: 18px; color: var(--blue-600); }
+
+  /* entrada da tela: blocos sobem em cascata */
+  .rise { animation: rise 400ms var(--ease) backwards; animation-delay: calc(var(--i) * 60ms); }
+  .logo.intro .tile { animation: pop 450ms var(--spring) backwards; }
+  .logo.intro .arc { stroke-dasharray: 1; animation: draw 450ms var(--ease) 420ms backwards; }
+  .logo.intro .ring { animation: pop 400ms var(--spring) 180ms backwards; }
+  .logo.intro .pupil { animation: pop 350ms var(--spring) 340ms backwards; }
+  .logo.intro .glint { animation: pop 300ms var(--spring) 520ms backwards; }
+  .orbit i { animation: ripple-in 700ms var(--ease) backwards; }
+  .orbit i:nth-child(1) { animation-delay: 250ms; }
+  .orbit i:nth-child(2) { animation-delay: 310ms; }
+  .orbit i:nth-child(3) { animation-delay: 370ms; }
+  .orbit i:nth-child(4) { animation-delay: 430ms; }
+  .orbit b { animation: ping 1.1s var(--ease) 700ms; }
+
+  /* tela larga ou celular deitado: lente de um lado, código do outro */
+  @media (min-width: 600px) and (orientation: landscape) {
+    .shell { width: min(980px, 100%); display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
+             align-items: stretch; min-height: min(580px, calc(100vh - 48px)); background: var(--white);
+             border-radius: 24px; box-shadow: var(--shadow); overflow: hidden; animation: rise 400ms var(--ease) backwards; }
+    .hero { margin: 0; overflow: hidden; background: var(--brand); isolation: isolate; }
+    .logo { --size: min(290px, 27vw, 58vh); }
+    .tile { display: none; }
+    .orbit i { border-color: rgba(255, 255, 255, calc(var(--a) * 1.9)); }
+    .orbit b { border-color: #fff; }
+    .orbit i:nth-child(1) { --d: 1.12; }
+    .orbit i:nth-child(2) { --d: 1.5; }
+    .orbit i:nth-child(3) { --d: 1.95; }
+    .orbit i:nth-child(4) { --d: 2.45; }
+    .panel { align-self: center; justify-self: center; width: 100%; max-width: 430px; text-align: left;
+             padding: 32px clamp(24px, 4vw, 48px); }
+    h1 { font-size: clamp(30px, 3.4vw, 40px); }
+    .lead { margin: 8px 0 24px; text-wrap: pretty; }
+    form { padding: 0; box-shadow: none; border-radius: 0; }
+    #error { justify-content: flex-start; }
+    .hint { justify-content: flex-start; }
+  }
+  @media (min-width: 600px) and (orientation: landscape) and (max-height: 500px) {
+    #login { padding-top: max(12px, env(safe-area-inset-top)); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+    .shell { min-height: calc(100vh - 24px); min-height: calc(100dvh - 24px); }
+    .panel { padding: 14px 28px; }
+    h1 { font-size: 28px; }
+    .lead { margin: 2px 0 14px; font-size: 14px; }
+    .box { height: 50px; font-size: 25px; }
+    #error { min-height: 34px; padding: 6px 0; }
+    .go { height: 50px; }
+    .hint { margin-top: 12px; }
+  }
+  /* celular em pé com pouca altura (teclado aberto) */
+  @media (max-width: 599px) and (max-height: 700px) {
+    .logo { --size: 80px; }
+    .hero { margin-bottom: 12px; }
+    h1 { font-size: 28px; }
+    .lead { margin: 4px auto 14px; }
+    .hint { margin-top: 12px; }
+  }
+  @media (max-width: 599px) and (max-height: 500px) {
+    #login { padding-top: max(12px, env(safe-area-inset-top)); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+    .logo { --size: 60px; }
+    .hero { margin-bottom: 8px; }
+    h1 { font-size: 24px; }
+    .lead { font-size: 14px; margin-bottom: 12px; }
+    form { padding: 16px 16px 14px; }
+    .box { height: 50px; font-size: 25px; }
+    #error { min-height: 34px; padding: 6px 0; }
+    .go { height: 50px; }
+  }
+
+  /* ---------- exibição ---------- */
+  #watch {
+    position: fixed; inset: 0; display: grid; gap: 16px;
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "top" "frame" "dock";
+    padding: max(14px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+             max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    background:
+      radial-gradient(80% 45% at 0% 0%, rgba(56, 189, 248, .14), transparent 70%),
+      var(--mist);
+  }
+
+  .top { grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+  .brand .mark { width: 40px; height: 40px; border-radius: 12px; background: var(--brand);
+                 box-shadow: 0 6px 14px rgba(37, 99, 235, .25); }
+  @media (max-width: 480px) { .brand .name { display: none; } }
+  .chip { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px 0 12px; border-radius: 99px;
+          background: var(--blue-100); color: var(--blue-700); font-size: 14px; font-weight: 700; white-space: nowrap;
+          overflow: hidden; animation: pop 300ms var(--spring); }
+  .chip .icon { width: 20px; height: 20px; }
+  .swap { position: relative; display: block; line-height: 20px; height: 20px; }
+  .swap span { display: block; }
+  .swap .ghost { position: absolute; left: 0; top: 0; }
+
+  .frame { grid-area: frame; position: relative; min-height: 0; overflow: hidden; isolation: isolate;
+           border-radius: 24px; background: var(--white); box-shadow: var(--shadow); container-type: size; }
+  video { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; object-fit: contain;
+          /* A caixa do vídeo tem a proporção da imagem, para o canto redondo valer nela e sobrar moldura. */
+          --ar: .5625; --gap: 12px;
+          width: min(calc(100cqw - 2 * var(--gap)), calc((100cqh - 2 * var(--gap)) * var(--ar)));
+          height: min(calc(100cqh - 2 * var(--gap)), calc((100cqw - 2 * var(--gap)) / var(--ar)));
+          border-radius: 16px; transition: opacity 400ms; }
+  video:fullscreen { border-radius: 0; }
+  [data-state="connecting"] video, [data-state="lost"] video { opacity: 0; }
+
+  .badge { display: flex; align-items: center; margin-right: auto;
+           transition: opacity 250ms, transform 250ms var(--ease), visibility 250ms; }
+  #watch:not([data-state="live"]) .badge { opacity: 0; visibility: hidden; transform: translateY(-10px); }
+  .onair { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px 0 12px; border-radius: 99px;
+           background: var(--white); font-size: 13px; font-weight: 800; white-space: nowrap; box-shadow: var(--shadow); }
+  .onair i { width: 10px; height: 10px; border-radius: 50%; background: var(--live);
+             animation: blink 1.6s ease-in-out infinite; }
+  .clock { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .overlay { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center;
+             justify-content: center; text-align: center; padding: 20px; color: var(--ink);
+             background: radial-gradient(70% 60% at 50% 42%, rgba(56, 189, 248, .16), transparent 75%), var(--white);
+             transition: opacity 400ms, visibility 400ms; }
+  [data-state="unstable"] .overlay { background: rgba(11, 27, 63, .74); color: #fff; }
+  [data-state="unstable"] #detail { color: #C3D6FF; }
+  [data-state="live"] .overlay { opacity: 0; visibility: hidden; }
+  .radar { --r: clamp(88px, 22vmin, 132px); position: relative; width: var(--r); height: var(--r); flex: none;
+           margin-bottom: clamp(24px, 14vmin, 64px); }
+  .radar i { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--sky);
+             background: rgba(56, 189, 248, .07); animation: radar 2.7s cubic-bezier(.2, .6, .4, 1) infinite backwards; }
+  .radar i:nth-child(2) { animation-delay: .9s; }
+  .radar i:nth-child(3) { animation-delay: 1.8s; }
+  .radar .core { position: absolute; inset: 0; border-radius: 50%; background: var(--brand);
+                 box-shadow: 0 0 40px rgba(56, 189, 248, .45); }
+  .radar .mark { position: relative; width: 100%; height: 100%; padding: 7%; }
+  .radar .mark svg { width: 100%; height: 100%; }
+  #watch:not([hidden]) .radar .iris { animation: search 3.2s ease-in-out infinite; }
+  #watch[data-state="live"] .radar i, #watch[data-state="live"] .radar .iris { animation: none; }
+  #headline { position: relative; font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+  #detail { position: relative; margin-top: 4px; max-width: 30ch; color: var(--slate); font-size: 14px; text-wrap: balance; }
+
+  .flash { position: absolute; inset: 0; z-index: 3; background: #fff; opacity: 0; pointer-events: none; }
+  .flash.on { animation: flash 500ms ease-out; }
+  .toast { position: absolute; left: 50%; bottom: 14px; z-index: 4; display: flex; align-items: center; gap: 10px;
+           padding: 8px 18px 8px 8px; border-radius: 16px; background: var(--white); font-size: 15px; font-weight: 700;
+           white-space: nowrap; box-shadow: 0 14px 30px rgba(11, 27, 63, .3); pointer-events: none;
+           opacity: 0; visibility: hidden; transform: translate(-50%, 24px) scale(.92);
+           transition: opacity 250ms, transform 250ms var(--spring), visibility 250ms; }
+  .toast.on { opacity: 1; visibility: visible; transform: translate(-50%, 0) scale(1); }
+  .toast img { width: 56px; height: 42px; border-radius: 10px; object-fit: cover; background: var(--ink); }
+  .toast .check { width: 26px; height: 26px; padding: 5px; border-radius: 50%; background: var(--live); color: #fff;
+                  stroke-width: 3.2; }
+  .toast .check path { stroke-dasharray: 1; }
+  .toast.on .check path { animation: draw 400ms var(--ease) 180ms backwards; }
+  .toast.plain { padding-left: 18px; }
+  .toast.plain img, .toast.plain .check { display: none; }
+  .toast.plain { min-height: 42px; }
+
+  .dock { grid-area: dock; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px;
+          padding: 8px; border-radius: 24px; background: var(--white); box-shadow: var(--shadow); }
+  .ctl { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+         min-width: 0; padding: 8px 2px; border-radius: 16px; font-size: 12.5px; line-height: 1.2; font-weight: 700;
+         white-space: nowrap; transition: transform 150ms var(--spring), background-color 150ms; }
+  .ctl:active { transform: scale(.96); background: var(--mist); }
+  .ctl:focus-visible { outline-offset: -1px; }
+  .well { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 16px;
+          background: var(--blue-100); color: var(--blue-700);
+          transition: transform 250ms var(--spring), background-color 250ms, color 250ms, box-shadow 250ms; }
+  .ctl.primary .well { background: linear-gradient(135deg, var(--blue-700), var(--blue-600)); color: #fff;
+                       box-shadow: 0 8px 18px rgba(37, 99, 235, .35); animation: pop 350ms var(--spring); }
+  .ctl.danger { color: var(--danger-text); }
+  .ctl.danger .well { background: #FEE7E7; color: #DC2626; }
+  #sound .off, #sound.primary .on { display: none; }
+  #sound.primary .off { display: block; }
+  @media (hover: hover) {
+    .go:hover { box-shadow: 0 14px 28px rgba(37, 99, 235, .36), inset 0 1px 0 rgba(255, 255, 255, .22); transform: translateY(-1px); }
+    .go:hover::after { animation: sheen 700ms var(--ease); }
+    .go:active { transform: scale(.96); }
+    .ctl:hover { background: var(--mist); }
+    .ctl:hover .well { transform: translateY(-2px) scale(1.04); }
+    .ctl:active { transform: scale(.96); }
+  }
+
+  #watch .top { animation: rise 400ms var(--ease) backwards; }
+  #watch .frame { animation: rise 400ms var(--ease) 60ms backwards; }
+  #watch .dock { animation: rise 400ms var(--ease) 120ms backwards; }
+
+  /* tela larga */
+  @media (min-width: 700px) and (min-height: 521px) {
+    #watch { gap: 18px; padding-top: max(20px, env(safe-area-inset-top));
+             padding-bottom: max(22px, env(safe-area-inset-bottom));
+             padding-left: max(28px, calc((100% - 1240px) / 2)); padding-right: max(28px, calc((100% - 1240px) / 2)); }
+    .dock { justify-self: center; grid-auto-columns: minmax(0, max-content); gap: 8px; }
+    .ctl { flex-direction: row; gap: 12px; padding: 6px 20px 6px 6px; font-size: 15px; min-width: 150px;
+           justify-content: flex-start; }
+    .toast { bottom: 20px; }
+  }
+  @media (min-width: 700px) and (max-width: 759px) and (min-height: 521px) {
+    .ctl { min-width: 0; padding-right: 12px; }
+  }
+
+  /* celular deitado: vídeo grande, controles na lateral */
+  @media (orientation: landscape) and (max-height: 520px) {
+    #watch { gap: 12px 14px; grid-template-columns: minmax(0, 1fr) 172px; grid-template-rows: auto minmax(0, 1fr);
+             grid-template-areas: "frame top" "frame dock";
+             padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+                      max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+    .top { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 10px; padding-top: 2px; }
+    .dock { align-self: end; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 6px; }
+    .ctl { font-size: 12px; padding: 8px 0; }
+    .radar { --r: 84px; margin-bottom: 26px; }
+  }
+
+  /* ---------- movimento ---------- */
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+  @keyframes pop { from { opacity: 0; transform: scale(.4); } }
+  @keyframes draw { from { stroke-dashoffset: 1; opacity: 0; } 15% { opacity: 1; } }
+  @keyframes ripple-in { from { opacity: 0; transform: scale(.6); } }
+  @keyframes ping { from { opacity: .9; transform: scale(.5); } to { opacity: 0; transform: scale(3); } }
+  @keyframes digit { from { opacity: 0; transform: translateY(10px) scale(.5); } }
+  @keyframes sheen { from { transform: translateX(-120%); } to { transform: translateX(320%); } }
+  @keyframes radar { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(2.15); } }
+  @keyframes search { 0%, 100% { transform: translate(0, 0); } 20%, 35% { transform: translate(-4px, 1px); }
+                      65%, 80% { transform: translate(4px, -1px); } }
+  @keyframes beat { from { opacity: .7; transform: scale(1); } 70%, to { opacity: 0; transform: scale(3); } }
+  @keyframes blink { 50% { opacity: .25; transform: scale(.8); } }
+  @keyframes flash { from { opacity: .95; } to { opacity: 0; } }
+</style>
+</head>
+<body>
+
+<main id="login">
+  <div class="shell">
+    <div class="hero" aria-hidden="true">
+      <div class="logo intro" id="logo">
+        <div class="orbit"><i></i><i></i><i></i><i></i><b id="pulse"></b></div>
+        <div class="tile"></div>
+        <svg class="mark" viewBox="0 0 108 108">
+          <path class="arc" pathLength="1" d="M32.8,37.8 A30,30 0 0 1 75.2,37.8"/>
+          <path class="ring" fill-rule="evenodd" d="M32,59a22,22 0 1 0 44,0a22,22 0 1 0 -44,0zM40,59a14,14 0 1 0 28,0a14,14 0 1 0 -28,0z"/>
+          <g class="iris" id="iris">
+            <circle class="pupil" cx="54" cy="59" r="8"/>
+            <circle class="glint" cx="57" cy="56" r="2.6"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h1 class="rise" style="--i:1">PhoneCam</h1>
+      <p class="lead rise" style="--i:2">Digite o código que aparece no celular-câmera.</p>
+      <form id="form" class="rise" style="--i:3" novalidate>
+        <div class="code" id="boxes">
+          <input id="code" type="text" inputmode="numeric" pattern="\d*" autocomplete="off" autocorrect="off"
+                 spellcheck="false" enterkeyhint="go" aria-label="Código de 6 dígitos" aria-describedby="error">
+          <span class="box" aria-hidden="true"></span><span class="box" aria-hidden="true"></span>
+          <span class="box" aria-hidden="true"></span><span class="box" aria-hidden="true"></span>
+          <span class="box" aria-hidden="true"></span><span class="box" aria-hidden="true"></span>
+        </div>
+        <div id="error" role="alert"></div>
+        <button class="go" id="go">Conectar</button>
+      </form>
+      <p class="hint rise" style="--i:4">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 10a11 11 0 0 1 15 0M8 13.8a6 6 0 0 1 8 0"/><path d="M12 18h.01" stroke-width="3"/></svg>
+        Use a mesma rede Wi-Fi nos dois aparelhos.
+      </p>
+    </div>
+  </div>
+</main>
+
+<main id="watch" data-state="connecting" hidden>
+  <header class="top">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 108 108" aria-hidden="true">
+        <path class="arc" d="M32.8,37.8 A30,30 0 0 1 75.2,37.8"/>
+        <path class="ring" fill-rule="evenodd" d="M32,59a22,22 0 1 0 44,0a22,22 0 1 0 -44,0zM40,59a14,14 0 1 0 28,0a14,14 0 1 0 -28,0z"/>
+        <circle class="pupil" cx="54" cy="59" r="8"/>
+        <circle class="glint" cx="57" cy="56" r="2.6"/>
+      </svg>
+      <span class="name">PhoneCam</span>
+    </div>
+    <div class="badge" aria-hidden="true">
+      <span class="onair"><i></i><span class="clock" id="clock">00:00</span></span>
+    </div>
+    <div class="chip" id="chip" hidden>
+      <svg class="icon" id="flip" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 9.5A8 8 0 0 0 5 8M4.5 14.500A8 8 0 0 0 19 16"/><path d="M5 3.500V8h4.500M19 20.500V16h-4.500"/></svg>
+      <span class="sr-only">Câmera: </span>
+      <span class="swap" id="swap"><span id="camera" aria-live="polite"></span></span>
+    </div>
+  </header>
+
+  <div class="frame">
+    <video id="video" autoplay playsinline></video>
+
+    <div class="overlay" aria-hidden="true">
+      <div class="radar">
+        <i></i><i></i><i></i>
+        <div class="core"></div>
+        <div class="mark">
+          <svg viewBox="20 25 68 68">
+            <path class="arc" d="M32.8,37.8 A30,30 0 0 1 75.2,37.8"/>
+            <path class="ring" fill-rule="evenodd" d="M32,59a22,22 0 1 0 44,0a22,22 0 1 0 -44,0zM40,59a14,14 0 1 0 28,0a14,14 0 1 0 -28,0z"/>
+            <g class="iris">
+              <circle class="pupil" cx="54" cy="59" r="8"/>
+              <circle class="glint" cx="57" cy="56" r="2.6"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <strong id="headline">Conectando…</strong>
+      <span id="detail">Procurando o celular-câmera.</span>
+    </div>
+
+    <div class="flash" id="flash" aria-hidden="true"></div>
+    <div class="toast" id="toast" role="status">
+      <img id="thumb" alt="">
+      <svg class="icon check" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.500l4.500 4.500L19 7.500"/></svg>
+      <span id="toastText"></span>
+    </div>
+  </div>
+
+  <span class="sr-only" id="status" role="status">Conectando…</span>
+
+  <nav class="dock" aria-label="Controles">
+    <button type="button" class="ctl" id="sound">
+      <span class="well">
+        <svg class="icon on" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6.500 9H3v6h3.500L11 19z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8.500 8.500 0 0 1 0 12"/></svg>
+        <svg class="icon off" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6.500 9H3v6h3.500L11 19z"/><path d="m16 9.500 5 5M21 9.500l-5 5"/></svg>
+      </span>
+      <span id="soundLabel">Silenciar</span>
+    </button>
+    <button type="button" class="ctl" id="photo">
+      <span class="well">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a2 2 0 0 1 2-2h2.500L9 4.500h6L16.500 7H19a2 2 0 0 1 2 2v8.500a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.500"/></svg>
+      </span>
+      <span>Tirar foto</span>
+    </button>
+    <button type="button" class="ctl" id="full" title="Tela cheia" aria-label="Ampliar para tela cheia">
+      <span class="well">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg>
+      </span>
+      <span>Ampliar</span>
+    </button>
+    <button type="button" class="ctl danger" id="leave">
+      <span class="well">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15.500 8l4 4-4 4M19.500 12H9"/></svg>
+      </span>
+      <span>Sair</span>
+    </button>
+  </nav>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const video = $('video');
+  const input = $('code');
+  const boxes = [...document.querySelectorAll('.box')];
+  let code = '', socket, peer, pingTimer, retryTimer, lastPong = 0;
+  let lost = false, liveSince = 0, clockTimer, toastTimer;
+
+  // Reinicia uma animação CSS presa a uma classe.
+  function replay(element, name) {
+    element.classList.remove(name);
+    void element.getBoundingClientRect();
+    element.classList.add(name);
+  }
+
+  /* ---------- código ---------- */
+
+  // As 6 caixas só espelham o input de verdade que fica por cima delas.
+  function renderCode() {
+    const value = input.value;
+    const focused = document.activeElement === input;
+    boxes.forEach((box, i) => {
+      const digit = value[i] || '';
+      if (box.textContent !== digit) {
+        box.querySelector('span')?.remove();
+        if (digit) box.appendChild(document.createElement('span')).textContent = digit;
+      }
+      box.classList.toggle('filled', !!digit);
+      box.classList.toggle('active', focused && i === Math.min(value.length, 5));
+    });
+    look();
+  }
+
+  // A pupila do logo acompanha a caixa que está sendo preenchida.
+  function look() {
+    let x = 0, y = 0;
+    if (document.activeElement === input) {
+      const box = boxes[Math.min(input.value.length, 5)].getBoundingClientRect();
+      const logo = $('logo').getBoundingClientRect();
+      const dx = box.x + box.width / 2 - (logo.x + logo.width / 2);
+      const dy = box.y + box.height / 2 - (logo.y + logo.height * 59 / 108);
+      const distance = Math.hypot(dx, dy) || 1;
+      x = dx / distance * 4.5;
+      y = dy / distance * 4.5;
+    }
+    $('iris').style.transform = `translate(${x}px, ${y}px)`;
+  }
+
+  function setError(message) {
+    $('error').textContent = message;
+    $('boxes').classList.toggle('bad', !!message);
+    input.setAttribute('aria-invalid', String(!!message));
+  }
+
+  function typed(before) {
+    input.value = input.value.replace(/\D/g, '').slice(0, 6);
+    if (input.value !== before) setError('');
+    renderCode();
+    if (input.value.length === 6 && before.length < 6) {
+      replay($('go'), 'ready');
+      {
+        $('pulse').animate?.([{ opacity: .9, transform: 'scale(.5)' }, { opacity: 0, transform: 'scale(3)' }],
+                             { duration: 900, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      }
+    }
+  }
+
+  let previous = '';
+  input.addEventListener('input', () => { typed(previous); previous = input.value; });
+  input.addEventListener('paste', event => {
+    const digits = (event.clipboardData?.getData('text') || '').replace(/\D/g, '');
+    event.preventDefault();
+    if (!digits) return;
+    // Um código inteiro colado substitui o que estava; um pedaço entra no lugar da seleção.
+    if (digits.length >= 6) input.value = digits;
+    else input.setRangeText(digits, input.selectionStart, input.selectionEnd, 'end');
+    typed(previous);
+    previous = input.value;
+  });
+  const caretToEnd = () => input.setSelectionRange(input.value.length, input.value.length);
+  input.addEventListener('focus', () => { caretToEnd(); renderCode(); });
+  input.addEventListener('click', caretToEnd);
+  input.addEventListener('blur', renderCode);
+  input.addEventListener('keydown', event => {
+    if (['ArrowLeft', 'ArrowUp', 'Home'].includes(event.key)) event.preventDefault();
+  });
+  addEventListener('resize', look);
+
+  /* ---------- exibição ---------- */
+
+  // 00:07, 1:02:03 e, passando de um dia, 2d 01:02:03.
+  function duration(total) {
+    const two = n => String(n).padStart(2, '0');
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor(total / 3600) % 24;
+    const rest = `${two(Math.floor(total / 60) % 60)}:${two(total % 60)}`;
+    if (days) return `${days}d ${two(hours)}:${rest}`;
+    return hours ? `${hours}:${rest}` : rest;
+  }
+
+  function clock() {
+    $('clock').textContent = duration(Math.floor((Date.now() - liveSince) / 1000));
+  }
+
+  // A proporção muda ao trocar de câmera ou girar o celular.
+  function fitVideo() {
+    if (video.videoWidth && video.videoHeight) video.style.setProperty('--ar', video.videoWidth / video.videoHeight);
+  }
+  video.addEventListener('loadedmetadata', fitVideo);
+  video.addEventListener('resize', fitVideo);
+
+  // state: connecting, lost, unstable ou live
+  function status(text, state = 'connecting', headline = text, detail = '') {
+    $('status').textContent = text;
+    $('watch').dataset.state = state;
+    if (state === 'live') {
+      lost = false;
+      if (!liveSince) {
+        liveSince = Date.now();
+        clockTimer = setInterval(clock, 1000);
+        clock();
+      }
+    } else {
+      $('headline').textContent = headline;
+      $('detail').textContent = detail;
+    }
+  }
+
+  const goLive = () => status('Ao vivo', 'live');
+
+  function setCamera(label) {
+    const chip = $('chip'), text = $('camera'), old = text.textContent;
+    if (label === old) return;
+    const from = chip.offsetWidth;
+    text.textContent = label;
+    chip.hidden = !label;
+    if (!label || !old || !chip.animate) return;
+    const timing = { duration: 250, easing: 'cubic-bezier(.2,.8,.2,1)' };
+    const ghost = document.createElement('span');
+    ghost.className = 'ghost';
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.textContent = old;
+    $('swap').appendChild(ghost);
+    ghost.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-110%)', opacity: 0 }],
+                  { ...timing, fill: 'forwards' }).onfinish = () => ghost.remove();
+    text.animate([{ transform: 'translateY(110%)', opacity: 0 }, { transform: 'none', opacity: 1 }], timing);
+    chip.animate([{ width: `${from}px` }, { width: `${chip.offsetWidth}px` }], timing);
+    $('flip').animate([{ transform: 'rotate(0)' }, { transform: 'rotate(180deg)' }], { ...timing, duration: 400 });
+  }
+
+  function toast(text, picture = '') {
+    clearTimeout(toastTimer);
+    const box = $('toast');
+    if (picture) $('thumb').src = picture;
+    box.classList.toggle('plain', !picture);
+    $('toastText').textContent = text;
+    replay(box, 'on');
+    toastTimer = setTimeout(() => box.classList.remove('on'), 2400);
+  }
+
+  function updateSoundButton() {
+    $('soundLabel').textContent = video.muted ? 'Ativar som' : 'Silenciar';
+    $('sound').classList.toggle('primary', video.muted);
+  }
+
+  // O navegador pode recusar tocar com som sem um toque na página; aí começa mudo.
+  function play() {
+    video.play().catch(() => {
+      video.muted = true;
+      updateSoundButton();
+      video.play().catch(() => {});
+    });
+  }
+
+  /* ---------- conexão ---------- */
+
+  function teardown() {
+    clearInterval(pingTimer);
+    clearTimeout(retryTimer);
+    clearInterval(clockTimer);
+    liveSince = 0;
+    if (socket) { socket.onclose = socket.onmessage = null; socket.close(); socket = null; }
+    if (peer) { peer.close(); peer = null; }
+    video.srcObject = null;
+  }
+
+  function retry() {
+    teardown();
+    lost = true;
+    status('Conexão perdida. Tentando de novo…', 'lost', 'Conexão perdida', 'Tentando de novo…');
+    retryTimer = setTimeout(connect, 2000);
+  }
+
+  function leave(message = '') {
+    teardown();
+    code = '';
+    lost = false;
+    sessionStorage.removeItem('code');
+    setCamera('');
+    clearTimeout(toastTimer);
+    $('toast').classList.remove('on');
+    $('logo').classList.remove('intro');
+    $('watch').hidden = true;
+    $('login').hidden = false;
+    setError(message);
+    // Código errado: mostra o erro nas caixas e limpa para digitar de novo.
+    if (/código/i.test(message)) {
+      const wrong = input.value;
+      setTimeout(() => {
+        if (input.value !== wrong || $('login').hidden) return;
+        input.value = previous = '';
+        renderCode();
+      }, 650);
+    }
+    renderCode();
+  }
+
+  const fetchPage = () => fetch('/', { cache: 'no-store' })
+    .then(response => response.ok ? response.text() : null)
+    .catch(() => null);
+  const loadedPage = fetchPage();
+
+  function reloadIfUpdated() {
+    Promise.all([loadedPage, fetchPage()]).then(([before, now]) => {
+      if (before && now && before !== now) location.reload();
+    });
+  }
+
+  function connect() {
+    teardown();
+    $('login').hidden = true;
+    $('watch').hidden = false;
+    if (lost) status('Reconectando…', 'lost', 'Reconectando…', 'Conexão perdida. Tentando de novo.');
+    else status('Conectando…', 'connecting', 'Conectando…', 'Procurando o celular-câmera.');
+
+    socket = new WebSocket(`ws://${location.host}/ws`);
+    const send = message => socket && socket.readyState === 1 && socket.send(JSON.stringify(message));
+
+    socket.onopen = () => {
+      reloadIfUpdated();
+      send({ type: 'auth', code });
+      lastPong = Date.now();
+      pingTimer = setInterval(() => {
+        if (Date.now() - lastPong > 12000) retry();
+        else send({ type: 'ping' });
+      }, 4000);
+    };
+    socket.onclose = retry;
+
+    // As mensagens são tratadas em ordem: candidatos só depois da oferta.
+    let queue = Promise.resolve();
+    socket.onmessage = event => {
+      queue = queue.then(() => handle(JSON.parse(event.data), send)).catch(error => {
+        console.error(error);
+        retry();
+      });
+    };
+  }
+
+  async function handle(message, send) {
+    if (message.type === 'pong') lastPong = Date.now();
+    else if (message.type === 'denied') leave(message.reason);
+    else if (message.type === 'camera') setCamera(message.label);
+    else if (message.type === 'offer') {
+      peer = new RTCPeerConnection({ iceServers: [] });
+      const current = peer;
+      peer.ontrack = event => {
+        if (video.srcObject !== event.streams[0]) video.srcObject = event.streams[0];
+        play();
+      };
+      peer.onicecandidate = event => {
+        if (event.candidate) send({ type: 'candidate', ...event.candidate.toJSON() });
+      };
+      peer.onconnectionstatechange = () => {
+        if (current !== peer) return;
+        if (current.connectionState === 'connected') goLive();
+        else if (current.connectionState === 'disconnected') {
+          status('Sinal instável…', 'unstable', 'Sinal instável…', 'Se demorar, chegue mais perto do Wi-Fi.');
+        } else if (current.connectionState === 'failed') retry();
+      };
+      await current.setRemoteDescription({ type: 'offer', sdp: message.sdp });
+      await current.setLocalDescription(await current.createAnswer());
+      send({ type: 'answer', sdp: current.localDescription.sdp });
+    } else if (message.type === 'candidate' && peer) {
+      const { candidate, sdpMid, sdpMLineIndex } = message;
+      await peer.addIceCandidate({ candidate, sdpMid, sdpMLineIndex });
+    }
+  }
+
+  function start(value) {
+    code = value;
+    lost = false;
+    sessionStorage.setItem('code', code);
+    video.muted = false;
+    updateSoundButton();
+    connect();
+  }
+
+  $('form').addEventListener('submit', event => {
+    event.preventDefault();
+    setError('');
+    if (!/^\d{6}$/.test(input.value)) {
+      setError('Digite os 6 números do código.');
+      input.focus();
+      return;
+    }
+    input.blur();
+    start(input.value);
+  });
+  // Se o vídeo já está rodando, mostra mesmo que o navegador não avise o estado da conexão.
+  video.addEventListener('playing', () => {
+    if (['connecting', 'lost'].includes($('watch').dataset.state)) goLive();
+  });
+  $('sound').addEventListener('click', () => {
+    video.muted = !video.muted;
+    updateSoundButton();
+    video.play().catch(() => {});
+  });
+  $('leave').addEventListener('click', () => leave());
+  $('full').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (video.requestFullscreen) video.requestFullscreen();
+    else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen(); // iPhone
+  });
+  $('photo').addEventListener('click', () => {
+    if (!video.videoWidth) return toast('Ainda sem imagem');
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    const link = document.createElement('a');
+    link.href = canvas.toDataURL('image/jpeg', 0.92);
+    link.download = `phonecam-${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`;
+    link.click();
+    replay($('flash'), 'on');
+    toast('Foto salva', link.href);
+  });
+
+  // O QR code traz o código depois do "#"; ele sai da barra de endereço em seguida.
+  const fromUrl = location.hash.slice(1);
+  if (fromUrl) history.replaceState(null, '', location.pathname);
+  const saved = /^\d{6}$/.test(fromUrl) ? fromUrl : sessionStorage.getItem('code');
+  if (saved) start(saved);
+  renderCode();
+
+  // Esconde o botão de foto dentro do app, onde o WebView não salva downloads.
+  if (/; wv\)/.test(navigator.userAgent)) { $('photo').hidden = true; $('full').hidden = true; }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PhoneCam" parent="Base.Theme.PhoneCam">
+        <item name="android:navigationBarColor">@color/mist</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <!-- O splash do sistema já desenha o ícone; a janela fica lisa. -->
+        <item name="android:windowBackground">@color/mist</item>
+        <item name="android:windowSplashScreenBackground">@color/mist</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_animated</item>
+        <item name="android:windowSplashScreenAnimationDuration">700</item>
+    </style>
+</resources>
