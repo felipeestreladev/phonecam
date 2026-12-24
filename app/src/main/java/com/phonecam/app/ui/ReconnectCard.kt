@@ -94,6 +94,7 @@ fun ReconnectCard(modifier: Modifier = Modifier) {
                 "Permitir abrir sozinho",
                 onClick = { ask(Settings.ACTION_MANAGE_OVERLAY_PERMISSION) },
                 kind = ButtonKind.TONAL,
+                icon = AppIcons.OpenApp,
             )
         }
         Appear(enabled && !battery) {
@@ -101,6 +102,7 @@ fun ReconnectCard(modifier: Modifier = Modifier) {
                 "Liberar bateria",
                 onClick = { ask(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) },
                 kind = ButtonKind.TONAL,
+                icon = AppIcons.Battery,
             )
         }
     }

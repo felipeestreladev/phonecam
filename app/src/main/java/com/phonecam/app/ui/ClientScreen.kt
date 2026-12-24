@@ -323,6 +323,7 @@ fun ClientScreen(onBack: () -> Unit) {
                             AppButton(
                                 "Abrir Wi-Fi",
                                 onClick = { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) },
+                                icon = AppIcons.Wifi,
                             )
                             AppButton(
                                 "Procurar de novo",

@@ -334,13 +334,16 @@ fun LiveDot(live: Boolean, modifier: Modifier = Modifier) {
  * junto na animação, então quem usa não deve pôr espaçamento próprio entre os blocos.
  */
 @Composable
-fun Appear(visible: Boolean, gap: Dp = 12.dp, content: @Composable ColumnScope.() -> Unit) {
+fun Appear(visible: Boolean, gap: Dp = 12.dp, clip: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     AnimatedVisibility(
         visible,
-        enter = expandVertically(tween(Motion.SLOW), expandFrom = Alignment.Top) +
+        enter = expandVertically(tween(Motion.SLOW), expandFrom = Alignment.Top, clip = clip) +
             fadeIn(tween(Motion.SLOW, delayMillis = Motion.FAST)),
-        exit = shrinkVertically(tween(Motion.MEDIUM, delayMillis = Motion.FAST), shrinkTowards = Alignment.Top) +
-            fadeOut(tween(Motion.FAST)),
+        exit = shrinkVertically(
+            tween(Motion.MEDIUM, delayMillis = Motion.FAST),
+            shrinkTowards = Alignment.Top,
+            clip = clip,
+        ) + fadeOut(tween(Motion.FAST)),
     ) {
         Column(Modifier.fillMaxWidth().padding(top = gap), verticalArrangement = Arrangement.spacedBy(gap), content = content)
     }

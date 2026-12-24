@@ -140,15 +140,15 @@ private fun ColumnScope.Off(error: String?, denied: Boolean, onStart: () -> Unit
     if (error != null) {
         Notice(AppIcons.Alert, "Algo deu errado", error, Modifier.entrance(1), danger = true)
     }
-    if (denied) {
+    // Sem respiro próprio nem recorte: a coluna já espaça, e o recorte cortaria a sombra do cartão.
+    Appear(denied, gap = 0.dp, clip = false) {
         Notice(
             AppIcons.Lock,
             "Permissão negada",
             "Libere câmera e microfone nos ajustes do app.",
-            Modifier.entrance(1),
             danger = true,
         ) {
-            AppButton("Abrir ajustes", onSettings, kind = ButtonKind.TONAL)
+            AppButton("Abrir ajustes", onSettings, kind = ButtonKind.TONAL, icon = AppIcons.Sliders)
         }
     }
 
@@ -239,6 +239,7 @@ private fun ColumnScope.OnAir(state: ServerState) {
                 "Abrir Wi-Fi",
                 onClick = { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) },
                 kind = ButtonKind.TONAL,
+                icon = AppIcons.Wifi,
             )
         }
     } else {
