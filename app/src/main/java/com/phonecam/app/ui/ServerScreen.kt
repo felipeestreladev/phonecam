@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -85,9 +86,20 @@ fun ServerScreen(onBack: () -> Unit) {
         }
     }
 
-    Screen {
+    // A tag só troca depois que a tela volta ao topo: os botões ficam embaixo, e ela mudaria fora de
+    // vista. A folga deixa passar o quadro pesado de ligar a câmera, que engoliria a animação.
+    val scroll = rememberScrollState()
+    var live by remember { mutableStateOf(state.running) }
+    LaunchedEffect(state.running) {
+        if (live == state.running) return@LaunchedEffect
+        scroll.animateScrollTo(0)
+        delay(250)
+        live = state.running
+    }
+
+    Screen(scroll = scroll) {
         TopBar("Modo câmera", onBack, Modifier.entrance(0)) {
-            StatusChip(live = state.running, text = if (state.running) "No ar" else "Desligado")
+            StatusChip(live = live, text = if (live) "No ar" else "Desligado")
         }
         AnimatedContent(
             // O conteúdo que está saindo guarda o último estado dele: ao desligar, a tela "no ar"

@@ -4,10 +4,12 @@ import android.annotation.SuppressLint
 import android.graphics.Color
 import android.os.Bundle
 import android.view.WindowManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -39,11 +41,13 @@ class ViewerActivity : ComponentActivity() {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
+            addJavascriptInterface(Page(), "PhoneCamApp")
             // Sem um WebViewClient próprio o WebView mandaria links para o navegador externo.
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String?) {
                     // Fundo liso no app: os brilhos da página deixariam uma emenda junto às barras do sistema.
                     view.evaluateJavascript(FLAT_BACKGROUND, null)
+                    view.evaluateJavascript(LEAVE_TO_APP, null)
                     loading = false
                 }
 
@@ -70,6 +74,19 @@ class ViewerActivity : ComponentActivity() {
         }
     }
 
+    /** O que a página pode pedir ao app. */
+    private inner class Page {
+        @JavascriptInterface
+        fun leave(reason: String) = runOnUiThread {
+            if (isFinishing) return@runOnUiThread
+            if (reason.isNotBlank()) {
+                val message = if (reason.startsWith("Código")) "A câmera trocou de código." else reason.take(120)
+                Toast.makeText(this@ViewerActivity, message, Toast.LENGTH_LONG).show()
+            }
+            finish()
+        }
+    }
+
     override fun onDestroy() {
         if (::web.isInitialized) web.destroy()
         super.onDestroy()
@@ -79,5 +96,24 @@ class ViewerActivity : ComponentActivity() {
         const val EXTRA_URL = "url"
         private const val FLAT_BACKGROUND = "document.head.insertAdjacentHTML('beforeend'," +
             "'<style>#login,#watch{background:#F4F8FF!important}</style>')"
+
+        // No app, a entrada é a lista de câmeras: a tela de código da página nunca aparece. "Sair" (ou o
+        // código recusado) fecha o vídeo. Feito daqui para valer também com câmeras de versão antiga.
+        private const val LEAVE_TO_APP = """(() => {
+            const login = document.getElementById('login');
+            if (!login || window.phonecamLeave) return;
+            window.phonecamLeave = true;
+            login.style.visibility = 'hidden';
+            document.addEventListener('click', event => {
+              if (!event.target.closest('#leave')) return;
+              event.stopPropagation();
+              PhoneCamApp.leave('');
+            }, true);
+            const refused = () => {
+              if (!login.hidden) PhoneCamApp.leave(document.getElementById('error')?.textContent || '');
+            };
+            new MutationObserver(refused).observe(login, { attributes: true, attributeFilter: ['hidden'] });
+            refused();
+        })()"""
     }
 }

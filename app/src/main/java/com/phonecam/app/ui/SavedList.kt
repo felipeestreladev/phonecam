@@ -75,15 +75,15 @@ fun SavedRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LiveDot(live = online == true)
                     Spacer(Modifier.width(8.dp))
-                    Text(
+                    SwapText(
                         when {
                             opening -> "Abrindo…"
                             online == null -> "Verificando…"
                             online -> "No ar"
                             else -> "Fora do ar"
                         },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (online == true) Brand.LiveText else Brand.Slate,
+                        if (online == true) Brand.LiveText else Brand.Slate,
+                        MaterialTheme.typography.bodySmall,
                     )
                 }
             }

@@ -1,6 +1,7 @@
 package com.phonecam.app.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -61,6 +62,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -87,9 +89,9 @@ fun Modifier.screenBackground(): Modifier = background(Brand.Mist).drawBehind {
 @Composable
 fun Screen(
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    scroll: ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
         Column(
             Modifier
@@ -324,6 +326,26 @@ fun LiveDot(live: Boolean, modifier: Modifier = Modifier) {
     )
 }
 
+/** Troca de conteúdo de uma linha: o novo sobe no lugar do antigo. */
+fun <S> AnimatedContentTransitionScope<S>.swapUp() = (slideInVertically(tween(Motion.MEDIUM)) { it } + fadeIn(tween(Motion.MEDIUM))) togetherWith
+    (slideOutVertically(tween(Motion.MEDIUM)) { -it } + fadeOut(tween(Motion.FAST))) using
+    // A largura chega antes do texto, senão a última letra aparece cortada.
+    SizeTransform { _, _ -> tween(Motion.FAST) }
+
+/** Texto de status que troca com [swapUp]. */
+@Composable
+fun SwapText(text: String, color: Color, style: TextStyle, modifier: Modifier = Modifier) {
+    val tint by animateColorAsState(color, tween(Motion.MEDIUM), label = "swapColor")
+    AnimatedContent(
+        targetState = text,
+        modifier = modifier,
+        transitionSpec = { swapUp() },
+        label = "swap",
+    ) { shown ->
+        Text(shown, style = style, color = tint)
+    }
+}
+
 @Composable
 fun StatusChip(live: Boolean, text: String, modifier: Modifier = Modifier) {
     val background by animateColorAsState(
@@ -337,10 +359,6 @@ fun StatusChip(live: Boolean, text: String, modifier: Modifier = Modifier) {
     ) {
         LiveDot(live)
         Spacer(Modifier.width(8.dp))
-        Text(
-            text,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (live) Brand.LiveText else Brand.Slate,
-        )
+        SwapText(text, if (live) Brand.LiveText else Brand.Slate, MaterialTheme.typography.labelMedium)
     }
 }

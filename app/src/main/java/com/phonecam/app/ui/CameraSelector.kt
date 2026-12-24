@@ -46,7 +46,8 @@ fun SlidingSelector(
         val item = max(maxWidth / options.size, 108.dp)
         val position by animateDpAsState(
             item * selected.coerceAtLeast(0),
-            spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+            // Sem quique: passando do ponto, o indicador era cortado na borda.
+            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
             label = "indicator",
         )
         // Só rola quando precisa: o recorte da rolagem cortaria a sombra do indicador.
@@ -75,7 +76,13 @@ fun SlidingSelector(
                             .width(item)
                             .height(48.dp)
                             .clip(CircleShape)
-                            .selectable(selected = index == selected, role = Role.RadioButton) { onSelect(index) },
+                            // Sem a mancha do toque: ela ficava por cima enquanto o indicador deslizava.
+                            .selectable(
+                                selected = index == selected,
+                                interactionSource = null,
+                                indication = null,
+                                role = Role.RadioButton,
+                            ) { onSelect(index) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(

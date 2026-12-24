@@ -69,7 +69,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.phonecam.app.CameraLink
@@ -109,6 +111,10 @@ fun ClientScreen(onBack: () -> Unit) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var opening by remember { mutableStateOf<String?>(null) }
+    // O vídeo foi pedido: a tela só se arruma depois que ele a cobrir, senão pisca "No ar" antes.
+    var launched by remember { mutableStateOf(false) }
+    // Muda a cada volta do vídeo, para a lista reaparecer pronta, sem animar a arrumação.
+    var visit by rememberSaveable { mutableIntStateOf(0) }
     var problem by rememberSaveable { mutableStateOf("") }
     // Para cada endereço salvo, onde a câmera respondeu agora ("" se não respondeu).
     val where = remember { mutableStateMapOf<String, String>() }
@@ -149,6 +155,18 @@ fun ClientScreen(onBack: () -> Unit) {
         }
     }
 
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (!launched) return@LifecycleEventEffect
+        launched = false
+        saved = SavedCameras.load(context)
+        opening = null
+        adding = false
+        code = ""
+        name = ""
+        changedTo = ""
+        visit++
+    }
+
     /** Confere o código antes de abrir, e só então guarda a câmera. */
     fun open(target: String, secret: String, previous: String, known: SavedCamera?, title: String = "") {
         if (opening != null) return
@@ -157,15 +175,20 @@ fun ClientScreen(onBack: () -> Unit) {
         problem = ""
         scope.launch {
             val result = withContext(Dispatchers.IO) { CameraLink.check(target, secret) }
-            opening = null
+            // Saiu do app enquanto conferia: não abre nada por cima.
+            val visible = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            if (result != CameraLink.Check.OK || !visible) opening = null
             when (result) {
                 CameraLink.Check.OK -> {
                     val device = found.firstOrNull { "${it.host}:${it.port}" == target }?.name ?: known?.device.orEmpty()
-                    keep(SavedCameras.remember(saved, SavedCamera(title, target, secret, device), previous))
-                    adding = false
-                    code = ""
-                    name = ""
-                    changedTo = ""
+                    val list = SavedCameras.remember(saved, SavedCamera(title, target, secret, device), previous)
+                    SavedCameras.save(context, list)
+                    where[target] = target
+                    if (!visible) {
+                        saved = list
+                        return@launch
+                    }
+                    launched = true
                     context.startActivity(
                         Intent(context, ViewerActivity::class.java)
                             .putExtra(ViewerActivity.EXTRA_URL, "http://$target/#$secret"),
@@ -211,7 +234,7 @@ fun ClientScreen(onBack: () -> Unit) {
         if (saved.isNotEmpty()) {
             AppCard(Modifier.entrance(2)) {
                 Text("Minhas câmeras", style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
-                saved.forEach { camera -> key(camera.address) {
+                saved.forEach { camera -> key(camera.address, visit) {
                     val current = where[camera.address]
                     SavedRow(
                         camera,

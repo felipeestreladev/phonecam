@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -93,14 +94,16 @@ fun AccessLinkCard(urls: List<String>, code: String, modifier: Modifier = Modifi
         ) {
             Icon(AppIcons.Globe, contentDescription = null, tint = Brand.Blue600, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
-            Text(
-                link,
-                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                color = Brand.Blue700,
-                maxLines = 1,
-                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 17.sp, stepSize = 0.5.sp),
-                modifier = Modifier.weight(1f),
-            )
+            AnimatedContent(link, Modifier.weight(1f), transitionSpec = { swapUp() }, label = "link") { shown ->
+                Text(
+                    shown,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    color = Brand.Blue700,
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 17.sp, stepSize = 0.5.sp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
 
         AppButton(
