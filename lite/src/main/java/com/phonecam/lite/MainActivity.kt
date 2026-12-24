@@ -1,10 +1,14 @@
 package com.phonecam.lite
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
@@ -14,7 +18,11 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.ViewFlipper
+import com.phonecam.app.CameraLink
+import com.phonecam.app.Found
 import com.phonecam.app.Net
+import com.phonecam.app.SavedCamera
+import com.phonecam.app.SavedCameras
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
@@ -24,6 +32,11 @@ class MainActivity : Activity() {
     private var watcher: Watcher? = null
     private var since = 0L
     private var shownPicture: ByteArray? = null
+    private var found = emptyList<Found>()
+    // Para cada endereço salvo, onde a câmera respondeu agora ("" se não respondeu).
+    private val where = HashMap<String, String>()
+    private var checking = false
+    private var checkedAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,7 +48,6 @@ class MainActivity : Activity() {
             show(SERVER)
         }
         click(R.id.use_viewer) {
-            view<EditText>(R.id.address).setText(Prefs.address(this))
             show(CLIENT)
             search()
         }
@@ -99,6 +111,84 @@ class MainActivity : Activity() {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         screens.displayedChild = screen
+        if (screen == CLIENT) {
+            showSaved()
+            checkedAt = 0
+        }
+    }
+
+    private fun showSaved() {
+        val list = view<LinearLayout>(R.id.saved)
+        val cameras = SavedCameras.load(this)
+        view<View>(R.id.saved_card).visibility = if (cameras.isEmpty()) View.GONE else View.VISIBLE
+        list.removeAllViews()
+        cameras.forEach { camera ->
+            val row = LayoutInflater.from(this).inflate(R.layout.saved, list, false)
+            val current = where[camera.address]
+            row.findViewById<Button>(R.id.open).apply {
+                text = label(camera.name, current)
+                setOnClickListener {
+                    val target = current?.takeIf { it.isNotEmpty() } ?: camera.address
+                    open(target, camera.code, camera.address, camera)
+                }
+            }
+            row.findViewById<Button>(R.id.edit).setOnClickListener { edit(camera) }
+            list.addView(row)
+        }
+    }
+
+    /** Nome na primeira linha; embaixo, a bolinha verde quando está no ar. */
+    private fun label(name: String, current: String?): CharSequence {
+        val online = !current.isNullOrEmpty()
+        val state = getString(
+            if (current == null) R.string.checking else if (online) R.string.online else R.string.offline,
+        )
+        return SpannableString("$name\n●  $state").apply {
+            val color = if (online) 0xFF10B981.toInt() else 0xFF8A97B5.toInt()
+            setSpan(ForegroundColorSpan(color), name.length + 1, name.length + 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    private fun edit(camera: SavedCamera) {
+        val name = EditText(this).apply {
+            setText(camera.name)
+            setSingleLine()
+        }
+        fun change(list: List<SavedCamera>) {
+            SavedCameras.save(this, list)
+            showSaved()
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.edit_title)
+            .setMessage(camera.address)
+            .setView(name)
+            .setPositiveButton(R.string.save) { _, _ ->
+                change(SavedCameras.rename(SavedCameras.load(this), camera.address, name.text.toString()))
+            }
+            .setNegativeButton(R.string.remove) { _, _ ->
+                change(SavedCameras.remove(SavedCameras.load(this), camera.address))
+            }
+            .setNeutralButton(R.string.cancel, null)
+            .show()
+    }
+
+    /** Com a tela aberta, confere a cada 5 s quais câmeras salvas estão no ar. */
+    private fun checkSaved() {
+        if (checking || System.currentTimeMillis() - checkedAt < 5_000) return
+        val cameras = SavedCameras.load(this)
+        if (cameras.isEmpty()) return
+        checking = true
+        thread {
+            val nearby = lazy { Net.discover() }
+            val now = cameras.map { it.address to SavedCameras.locate(it, cameras, { nearby.value }).orEmpty() }
+            handler.post {
+                checking = false
+                checkedAt = System.currentTimeMillis()
+                val changed = now.any { (address, current) -> where[address] != current }
+                now.forEach { (address, current) -> where[address] = current }
+                if (changed && screens.displayedChild == CLIENT) showSaved()
+            }
+        }
     }
 
     private fun showRestart() {
@@ -107,6 +197,7 @@ class MainActivity : Activity() {
 
     /** Atualiza a tela da vigia e o contador enquanto o app está aberto. */
     private fun refresh() {
+        if (screens.displayedChild == CLIENT) checkSaved()
         val server = LiteService.instance
         server?.frames?.preview = screens.displayedChild == SERVER
         if (screens.displayedChild == SERVER && server != null) {
@@ -148,6 +239,7 @@ class MainActivity : Activity() {
         thread {
             val found = Net.discover()
             handler.post {
+                this.found = found
                 list.removeAllViews()
                 if (found.isEmpty()) status.setText(R.string.nothing_found) else status.visibility = View.GONE
                 found.forEach { server ->
@@ -164,17 +256,57 @@ class MainActivity : Activity() {
     }
 
     private fun connect() {
-        var address = view<EditText>(R.id.address).text.toString().trim()
-            .removePrefix("http://").substringBefore('/')
+        val address = CameraLink.normalize(view<EditText>(R.id.address).text.toString())
         val code = view<EditText>(R.id.code_input).text.toString().filter { it.isDigit() }
-        val error = view<TextView>(R.id.connect_error)
         if (address.isEmpty() || code.length != 6) {
-            error.setText(R.string.fill_fields)
+            view<TextView>(R.id.connect_error).setText(R.string.fill_fields)
             return
         }
-        if (':' !in address) address += ":5159"
+        open(address, code, address, null)
+    }
+
+    /** Confere o código antes de assistir, e só então guarda a câmera. */
+    private fun open(address: String, code: String, previous: String, known: SavedCamera?) {
+        val button = view<Button>(R.id.connect)
+        if (!button.isEnabled) return
+        val error = view<TextView>(R.id.connect_error)
         error.text = ""
-        Prefs.setAddress(this, address)
+        button.isEnabled = false
+        button.setText(R.string.connecting)
+        thread {
+            val result = CameraLink.check(address, code)
+            handler.post {
+                button.isEnabled = true
+                button.setText(R.string.connect)
+                // Se a pessoa já saiu da tela, não abre nada por cima.
+                if (screens.displayedChild != CLIENT) return@post
+                when (result) {
+                    CameraLink.Check.OK -> {
+                        val device = found.firstOrNull { "${it.host}:${it.port}" == address }?.name
+                            ?: known?.device.orEmpty()
+                        val camera = SavedCamera("", address, code, device)
+                        SavedCameras.save(this, SavedCameras.remember(SavedCameras.load(this), camera, previous))
+                        watch(address, code)
+                    }
+                    CameraLink.Check.WRONG -> if (known != null) {
+                        view<EditText>(R.id.address).setText(address)
+                        view<EditText>(R.id.code_input).apply {
+                            setText("")
+                            requestFocus()
+                        }
+                        error.text = getString(R.string.code_changed, known.name)
+                    } else {
+                        error.setText(R.string.wrong_code)
+                    }
+                    CameraLink.Check.BLOCKED -> error.setText(R.string.blocked)
+                    CameraLink.Check.UNREACHABLE -> error.setText(R.string.unreachable)
+                }
+            }
+        }
+    }
+
+    private fun watch(address: String, code: String) {
+        val error = view<TextView>(R.id.connect_error)
         view<ImageView>(R.id.video).setImageDrawable(null)
         view<Button>(R.id.mute).setText(R.string.mute)
         since = System.currentTimeMillis()

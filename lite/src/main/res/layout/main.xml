@@ -56,6 +56,14 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
         <LinearLayout style="@style/Page">
+            <LinearLayout android:id="@+id/saved_card" style="@style/Card" android:visibility="gone">
+                <TextView style="@style/Title" android:text="@string/saved_title" />
+                <LinearLayout
+                    android:id="@+id/saved"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
             <LinearLayout style="@style/Card">
                 <TextView style="@style/Title" android:text="@string/cameras_title" />
                 <TextView android:id="@+id/search_status" style="@style/Note" android:layout_marginTop="8dp" />

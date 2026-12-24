@@ -1,0 +1,121 @@
+package com.phonecam.app
+
+import android.content.Context
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.URL
+
+/** Uma câmera que já foi acessada. [device] é o nome que o aparelho anuncia na rede. */
+data class SavedCamera(val name: String, val address: String, val code: String, val device: String = "")
+
+/** A lista de câmeras salvas neste aparelho. */
+object SavedCameras {
+    private val breaks = Regex("[\t\r\n]")
+
+    fun load(context: Context): List<SavedCamera> =
+        decode(context.getSharedPreferences("cameras", Context.MODE_PRIVATE).getString("list", "").orEmpty())
+
+    fun save(context: Context, list: List<SavedCamera>) =
+        context.getSharedPreferences("cameras", Context.MODE_PRIVATE).edit().putString("list", encode(list)).apply()
+
+    fun encode(list: List<SavedCamera>): String = list.joinToString("\n") { camera ->
+        listOf(camera.name, camera.address, camera.code, camera.device).joinToString("\t") { it.replace(breaks, " ") }
+    }
+
+    fun decode(text: String): List<SavedCamera> = text.split('\n').mapNotNull {
+        val field = it.split('\t')
+        if (field.size == 4 && field[1].isNotEmpty()) SavedCamera(field[0], field[1], field[2], field[3]) else null
+    }
+
+    /**
+     * Guarda uma câmera que aceitou o código. Se ela já estava na lista, atualiza e mantém o nome.
+     * [previous] é o endereço que ela tinha, quando o roteador mudou.
+     */
+    fun remember(list: List<SavedCamera>, camera: SavedCamera, previous: String = camera.address): List<SavedCamera> {
+        val old = list.firstOrNull { it.address == previous }
+            ?: list.firstOrNull { it.address == camera.address }
+            ?: list.firstOrNull { camera.device.isNotEmpty() && it.device == camera.device && it.code == camera.code }
+        if (old == null) {
+            val base = camera.name.ifBlank { camera.device.ifBlank { "Câmera" } }
+            val name = generateSequence(1) { it + 1 }
+                .map { if (it == 1) base else "$base $it" }
+                .first { candidate -> list.none { it.name == candidate } }
+            return list + camera.copy(name = name)
+        }
+        val updated = old.copy(address = camera.address, code = camera.code, device = camera.device.ifBlank { old.device })
+        return list.mapNotNull {
+            when {
+                it === old -> updated
+                it.address == camera.address -> null
+                else -> it
+            }
+        }
+    }
+
+    fun rename(list: List<SavedCamera>, address: String, name: String): List<SavedCamera> =
+        list.map { if (it.address == address && name.isNotBlank()) it.copy(name = name.trim()) else it }
+
+    fun remove(list: List<SavedCamera>, address: String): List<SavedCamera> = list.filterNot { it.address == address }
+
+    /**
+     * Onde a câmera está agora: no endereço salvo ou, se o roteador mudou o número, no único que
+     * anuncia o mesmo aparelho. Null se não deu para achar. Bloqueia; chamar fora da UI thread.
+     */
+    fun locate(
+        camera: SavedCamera,
+        all: List<SavedCamera>,
+        found: () -> List<Found>,
+        reachable: (String) -> Boolean = CameraLink::reachable,
+    ): String? {
+        if (reachable(camera.address)) return camera.address
+        if (camera.device.isEmpty()) return null
+        val taken = all.map { it.address }
+        val moved = found().filter { it.name == camera.device && "${it.host}:${it.port}" !in taken }.singleOrNull()
+        return moved?.let { "${it.host}:${it.port}" }
+    }
+}
+
+/** Conversa rápida com uma câmera antes de abrir a imagem. Tudo aqui bloqueia. */
+object CameraLink {
+    enum class Check { OK, WRONG, BLOCKED, UNREACHABLE }
+
+    private const val DEFAULT_PORT = 5159
+
+    /** Aceita o que se digita: com "http://", barra no fim ou sem a porta. */
+    fun normalize(address: String): String {
+        val host = address.trim().removePrefix("http://").substringBefore('/')
+        return if (host.isEmpty() || ':' in host) host else "$host:$DEFAULT_PORT"
+    }
+
+    fun reachable(address: String): Boolean {
+        val port = address.substringAfter(':', "").toIntOrNull() ?: return false
+        // Sem `use`: até o Android 4.3 o Socket não é Closeable.
+        val socket = Socket()
+        return try {
+            socket.connect(InetSocketAddress(address.substringBefore(':'), port), 1_500)
+            true
+        } catch (_: IOException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            false
+        } finally {
+            runCatching { socket.close() }
+        }
+    }
+
+    fun check(address: String, code: String): Check = runCatching {
+        val connection = URL("http://$address/entrar?c=$code").openConnection() as HttpURLConnection
+        connection.connectTimeout = 4_000
+        connection.readTimeout = 6_000
+        val answer = connection.inputStream.use { JSONObject(String(it.readBytes(), Charsets.UTF_8)) }
+        when {
+            answer.optString("k").isNotEmpty() -> Check.OK
+            answer.optString("erro").startsWith("Código") -> Check.WRONG
+            answer.has("erro") -> Check.BLOCKED
+            else -> Check.UNREACHABLE
+        }
+    }.getOrDefault(Check.UNREACHABLE)
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Uma câmera salva: o botão grande abre, o pequeno renomeia ou remove. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:baselineAligned="false">
+    <Button android:id="@+id/open" style="@style/Action" android:layout_width="0dp"
+        android:layout_weight="1" android:textAllCaps="false" />
+    <Button android:id="@+id/edit" style="@style/Action" android:layout_width="wrap_content"
+        android:layout_height="match_parent" android:layout_marginLeft="10dp" android:text="@string/edit" />
+</LinearLayout>

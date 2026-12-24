@@ -7,9 +7,12 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.test.InstrumentationTestCase
+import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.ImageView
 import com.phonecam.app.LiveStream
+import com.phonecam.app.SavedCameras
 import org.json.JSONObject
 import java.io.DataInputStream
 import java.net.HttpURLConnection
@@ -29,6 +32,7 @@ class Android4Test : InstrumentationTestCase() {
         super.setUp()
         context = instrumentation.targetContext
         LiteService.stop(context)
+        SavedCameras.save(context, emptyList())
         waitFor("a vigia anterior parar") { LiteService.instance == null }
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         activity = instrumentation.startActivitySync(intent) as MainActivity
@@ -103,6 +107,21 @@ class Android4Test : InstrumentationTestCase() {
         assertEquals(1, server.frames.viewers)
         click(R.id.leave)
         // Saiu: o som tem que parar de ser enviado, para o microfone desligar.
+        waitFor("o servidor soltar o áudio") { !server.listening }
+
+        // A câmera ficou salva e abre com um toque, sem digitar nada.
+        val saved = SavedCameras.load(context)
+        assertEquals(listOf(address to code), saved.map { it.address to it.code })
+        ui { activity.findViewById<EditText>(R.id.code_input).setText("") }
+        val list = activity.findViewById<LinearLayout>(R.id.saved)
+        waitFor("a câmera salva aparecer no ar") {
+            list.getChildAt(0)?.findViewById<Button>(R.id.open)?.text?.contains("No ar") == true
+        }
+        picture("saved", 800)
+        ui { video.setImageDrawable(null) }
+        ui { list.getChildAt(0).findViewById<Button>(R.id.open).performClick() }
+        waitFor("a imagem voltar") { (video.drawable as? BitmapDrawable)?.bitmap != null }
+        click(R.id.leave)
         waitFor("o servidor soltar o áudio") { !server.listening }
     }
 

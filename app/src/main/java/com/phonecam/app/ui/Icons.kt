@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.dp
 /** Ícones de traço, 24 x 24, no mesmo peso do logo. */
 object AppIcons {
     val Back = icon("Back", "M19,12H5 M11,6l-6,6 6,6")
+    val Plus = icon("Plus", "M12,5v14 M5,12h14")
+    val Edit = icon("Edit", "M4.5,19.500l1,-4L15.500,5.500a2.1,2.1 0 0 1 3,3L8.500,18.500l-4,1z M13.500,7.500l3,3")
     val Chevron = icon("Chevron", "M9,6l6,6 -6,6")
     val Video = icon(
         "Video",

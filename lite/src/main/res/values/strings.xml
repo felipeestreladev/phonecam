@@ -27,5 +27,19 @@
     <string name="mute">Silenciar</string>
     <string name="unmute">Ouvir</string>
     <string name="leave">Sair</string>
+    <string name="saved_title">Minhas câmeras</string>
+    <string name="edit">Editar</string>
+    <string name="edit_title">Editar câmera</string>
+    <string name="save">Salvar</string>
+    <string name="remove">Remover</string>
+    <string name="cancel">Cancelar</string>
+    <string name="online">No ar</string>
+    <string name="offline">Fora do ar</string>
+    <string name="checking">Verificando…</string>
+    <string name="connecting">Conectando…</string>
+    <string name="code_changed">%1$s trocou de código. Digite o novo.</string>
+    <string name="wrong_code">Código errado.</string>
+    <string name="blocked">Muitas tentativas. Espere 1 minuto.</string>
+    <string name="unreachable">Não achei essa câmera. Confira se ela está ligada.</string>
     <string name="empty" />
 </resources>

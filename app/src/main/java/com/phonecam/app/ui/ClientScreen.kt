@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import com.phonecam.app.WebServer
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
@@ -66,8 +65,20 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.phonecam.app.CameraLink
 import com.phonecam.app.Found
 import com.phonecam.app.Net
+import com.phonecam.app.SavedCamera
+import com.phonecam.app.SavedCameras
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import com.phonecam.app.ViewerActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -88,6 +99,19 @@ fun ClientScreen(onBack: () -> Unit) {
     var offline by remember { mutableStateOf(false) }
     var address by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
+    var saved by remember { mutableStateOf(SavedCameras.load(context)) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var opening by remember { mutableStateOf<String?>(null) }
+    var problem by rememberSaveable { mutableStateOf("") }
+    // Para cada endereço salvo, onde a câmera respondeu agora ("" se não respondeu).
+    val where = remember { mutableStateMapOf<String, String>() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    fun keep(list: List<SavedCamera>) {
+        saved = list
+        SavedCameras.save(context, list)
+    }
 
     fun search() {
         if (searching) return
@@ -101,26 +125,118 @@ fun ClientScreen(onBack: () -> Unit) {
     }
     LaunchedEffect(Unit) { search() }
 
-    val ready = address.isNotBlank() && code.length == 6
+    // Enquanto a tela está aberta, confere a cada 5 s quais câmeras salvas estão no ar.
+    LaunchedEffect(saved, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val now = withContext(Dispatchers.IO) {
+                    val nearby = lazy { Net.discover() }
+                    coroutineScope {
+                        saved.map { camera ->
+                            async { camera.address to SavedCameras.locate(camera, saved, { nearby.value }).orEmpty() }
+                        }.awaitAll()
+                    }
+                }
+                now.forEach { (saved, current) -> where[saved] = current }
+                delay(5_000)
+            }
+        }
+    }
+
+    /** Confere o código antes de abrir, e só então guarda a câmera. */
+    fun open(target: String, secret: String, previous: String, known: SavedCamera?) {
+        if (opening != null) return
+        focus.clearFocus()
+        opening = previous
+        problem = ""
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { CameraLink.check(target, secret) }
+            opening = null
+            when (result) {
+                CameraLink.Check.OK -> {
+                    val device = found.firstOrNull { "${it.host}:${it.port}" == target }?.name ?: known?.device.orEmpty()
+                    keep(SavedCameras.remember(saved, SavedCamera("", target, secret, device), previous))
+                    adding = false
+                    code = ""
+                    context.startActivity(
+                        Intent(context, ViewerActivity::class.java)
+                            .putExtra(ViewerActivity.EXTRA_URL, "http://$target/#$secret"),
+                    )
+                }
+                CameraLink.Check.WRONG -> {
+                    // Câmera salva com código antigo: abre o formulário já no endereço dela.
+                    if (known != null) {
+                        adding = true
+                        address = target
+                        problem = "${known.name} trocou de código. Digite o novo."
+                    } else {
+                        problem = "Código errado."
+                    }
+                    code = ""
+                }
+                CameraLink.Check.BLOCKED -> problem = "Muitas tentativas. Espere 1 minuto."
+                CameraLink.Check.UNREACHABLE -> problem = "Não achei essa câmera. Confira se ela está ligada."
+            }
+        }
+    }
+
+    val ready = address.isNotBlank() && code.length == 6 && opening == null
     fun connect() {
         if (!ready) return
-        focus.clearFocus()
-        val host = address.removePrefix("http://").trimEnd('/')
-        val withPort = if (':' in host) host else "$host:${WebServer.DEFAULT_PORT}"
-        context.startActivity(
-            Intent(context, ViewerActivity::class.java)
-                .putExtra(ViewerActivity.EXTRA_URL, "http://$withPort/#$code"),
-        )
+        val target = CameraLink.normalize(address)
+        open(target, code, target, null)
     }
+    val form = saved.isEmpty() || adding
 
     Screen {
         TopBar("Assistir", onBack, Modifier.entrance(0))
         Text(
-            "Escolha a câmera e digite o código.",
+            if (saved.isEmpty()) "Escolha a câmera e digite o código." else "Toque numa câmera para assistir.",
             style = MaterialTheme.typography.bodyLarge,
             color = Brand.Slate,
             modifier = Modifier.entrance(1),
         )
+
+        if (saved.isNotEmpty()) {
+            AppCard(Modifier.entrance(2)) {
+                Text("Minhas câmeras", style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
+                saved.forEach { camera ->
+                    val current = where[camera.address]
+                    SavedRow(
+                        camera,
+                        online = current?.isNotEmpty(),
+                        opening = opening == camera.address,
+                        editing = editing == camera.address,
+                        onOpen = {
+                            open(current?.ifEmpty { null } ?: camera.address, camera.code, camera.address, camera)
+                        },
+                        onEdit = { editing = if (editing == camera.address) null else camera.address },
+                        onRename = {
+                            keep(SavedCameras.rename(saved, camera.address, it))
+                            editing = null
+                            focus.clearFocus()
+                        },
+                        onRemove = {
+                            keep(SavedCameras.remove(saved, camera.address))
+                            editing = null
+                        },
+                    )
+                }
+                if (!form && problem.isNotEmpty()) Problem(problem)
+            }
+            AppButton(
+                if (adding) "Fechar" else "Adicionar câmera",
+                onClick = {
+                    adding = !adding
+                    problem = ""
+                },
+                modifier = Modifier.entrance(3),
+                kind = ButtonKind.TONAL,
+                icon = if (adding) null else AppIcons.Plus,
+            )
+        }
+
+        if (!form) return@Screen
 
         val status = when {
             searching -> Search.SEARCHING
@@ -186,16 +302,41 @@ fun ClientScreen(onBack: () -> Unit) {
 
         AppCard(Modifier.entrance(3)) {
             Text("Endereço", style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
-            AddressField(address, onValueChange = { address = it.trim() }) {
-                focus.moveFocus(FocusDirection.Down)
-            }
+            TextBox(
+                address,
+                { address = it.trim() },
+                AppIcons.Globe,
+                "192.168.0.10:5159",
+                description = "Endereço da câmera",
+                keyboard = KeyboardType.Uri,
+                action = ImeAction.Next,
+                onDone = { focus.moveFocus(FocusDirection.Down) },
+            )
             Spacer(Modifier.height(4.dp))
             Text("Código de acesso", style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
-            CodeInput(code, onValueChange = { code = it }, onDone = { connect() })
+            CodeInput(code, onValueChange = { code = it; problem = "" }, onDone = { connect() })
+            if (problem.isNotEmpty()) Problem(problem)
         }
 
-        AppButton("Conectar", onClick = { connect() }, Modifier.entrance(4), enabled = ready, icon = AppIcons.Eye)
+        AppButton(
+            if (opening != null) "Conectando…" else "Conectar",
+            onClick = { connect() },
+            Modifier.entrance(4),
+            enabled = ready,
+            icon = AppIcons.Eye,
+        )
     }
+}
+
+@Composable
+private fun Problem(message: String) {
+    Text(
+        message,
+        style = MaterialTheme.typography.labelMedium,
+        color = Brand.DangerText,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
@@ -254,8 +395,18 @@ private fun Device(name: String, target: String, selected: Boolean, onClick: () 
     }
 }
 
+/** Campo de uma linha com ícone; a borda só aparece e some suavemente. */
 @Composable
-private fun AddressField(value: String, onValueChange: (String) -> Unit, onNext: () -> Unit) {
+internal fun TextBox(
+    value: String,
+    onValueChange: (String) -> Unit,
+    icon: ImageVector,
+    placeholder: String,
+    description: String = placeholder,
+    keyboard: KeyboardType = KeyboardType.Text,
+    action: ImeAction = ImeAction.Done,
+    onDone: () -> Unit,
+) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val shape = RoundedCornerShape(16.dp)
@@ -268,9 +419,9 @@ private fun AddressField(value: String, onValueChange: (String) -> Unit, onNext:
         textStyle = style,
         cursorBrush = SolidColor(Brand.Blue600),
         interactionSource = source,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
-        keyboardActions = KeyboardActions(onNext = { onNext() }),
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Endereço da câmera" },
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = action),
+        keyboardActions = KeyboardActions(onNext = { onDone() }, onDone = { onDone() }),
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = description },
         decorationBox = { field ->
             Row(
                 Modifier
@@ -280,11 +431,11 @@ private fun AddressField(value: String, onValueChange: (String) -> Unit, onNext:
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(AppIcons.Globe, contentDescription = null, tint = Brand.Blue600, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = null, tint = Brand.Blue600, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
                 Box(Modifier.weight(1f)) {
                     if (value.isEmpty()) {
-                        Text("192.168.0.10:5159", style = style, color = Brand.Slate.copy(alpha = 0.75f))
+                        Text(placeholder, style = style, color = Brand.Slate.copy(alpha = 0.75f))
                     }
                     field()
                 }

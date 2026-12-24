@@ -22,7 +22,4 @@ object Prefs {
 
     fun turn(context: Context) = of(context).getInt("turn", 0)
     fun setTurn(context: Context, value: Int) = of(context).edit().putInt("turn", value).apply()
-
-    fun address(context: Context): String = of(context).getString("address", "").orEmpty()
-    fun setAddress(context: Context, value: String) = of(context).edit().putString("address", value).apply()
 }
