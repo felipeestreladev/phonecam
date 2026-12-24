@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="only light">
+<meta name="theme-color" content="#F4F8FF">
+<title>PhoneCam: o celular velho vira câmera na sua janela</title>
+<meta name="description" content="Deixe o celular velho na janela e veja, com som, se a encomenda chegou. Grátis para Android, pela sua rede Wi-Fi, sem conta e sem nuvem.">
+<link rel="canonical" href="https://felipeestreladev.github.io/phonecam/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="PhoneCam">
+<meta property="og:title" content="Cansou de ficar na janela esperando a encomenda?">
+<meta property="og:description" content="Deixe o celular velho na janela no seu lugar. Ele vigia, você assiste com som, de qualquer canto da casa.">
+<meta property="og:url" content="https://felipeestreladev.github.io/phonecam/">
+<meta property="og:image" content="https://felipeestreladev.github.io/phonecam/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="PhoneCam: sua encomenda chegou e você viu do sofá">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='18 18 72 72'%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%231D4ED8'/%3E%3Cstop offset='.5' stop-color='%233B82F6'/%3E%3Cstop offset='1' stop-color='%2338BDF8'/%3E%3C/linearGradient%3E%3Crect x='18' y='18' width='72' height='72' rx='20' fill='url(%23g)'/%3E%3Cpath d='M32.8 37.8A30 30 0 0 1 75.2 37.8' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='54' cy='59' r='18' fill='none' stroke='%23fff' stroke-width='8'/%3E%3Ccircle cx='54' cy='59' r='8' fill='%23fff'/%3E%3Ccircle cx='57' cy='56' r='2.6' fill='%232563EB'/%3E%3C/svg%3E">
+<style>
+  /* Identidade do app (DESIGN.md) */
+  :root {
+    --blue-700: #1D4ED8;
+    --blue-600: #2563EB;
+    --blue-500: #3B82F6;
+    --sky: #38BDF8;
+    --blue-100: #DBEAFE;
+    --blue-50: #EEF5FF;
+    --mist: #F4F8FF;
+    --white: #FFFFFF;
+    --ink: #0B1B3F;
+    --slate: #5B6B8C;
+    --slate-strong: #45557A;
+    --live: #10B981;
+    --live-text: #047857;
+    --live-soft: #E7F8F1;
+    --danger-text: #C81E1E;
+    --danger-soft: #FEF1F1;
+    --brand: linear-gradient(135deg, #1D4ED8, #3B82F6 52%, #38BDF8);
+    --brand-text: linear-gradient(135deg, #1D4ED8, #2563EB);
+    --shadow: 0 8px 24px rgba(37, 99, 235, .12);
+    --shadow-strong: 0 10px 24px rgba(37, 99, 235, .28);
+    --ease: cubic-bezier(0, 0, .2, 1);
+    --spring: cubic-bezier(.34, 1.56, .64, 1);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-behavior: smooth; background: var(--mist); }
+  body {
+    margin: 0; color: var(--ink); background: var(--mist);
+    font: 400 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased; overflow-wrap: break-word;
+    /* o mesmo azul discreto do alto das telas do app */
+    background-image:
+      radial-gradient(70% 620px at 100% 0, rgba(219, 234, 254, .85), rgba(219, 234, 254, 0)),
+      radial-gradient(45% 520px at 0 260px, rgba(56, 189, 248, .09), rgba(56, 189, 248, 0));
+    background-repeat: no-repeat;
+  }
+  h1, h2, h3, p, ul, ol, figure { margin: 0; }
+  ul, ol { padding: 0; list-style: none; }
+  h1, h2, h3 { line-height: 1.15; text-wrap: balance; }
+  h2 { font-size: clamp(28px, 18px + 2.2vw, 40px); font-weight: 800; letter-spacing: -.02em; }
+  h3 { font-size: 18px; font-weight: 700; letter-spacing: -.005em; }
+  a { color: var(--blue-700); text-underline-offset: 3px; }
+  svg { display: block; }
+  :focus-visible { outline: 3px solid var(--blue-600); outline-offset: 3px; }
+  main:focus, main:focus-visible { outline: none; }
+
+  .wrap { width: 100%; max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+  .card { background: var(--white); border-radius: 24px; box-shadow: var(--shadow); }
+  .icon { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2;
+          stroke-linecap: round; stroke-linejoin: round; }
+  .badge { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 16px;
+           background: var(--blue-100); color: var(--blue-600); }
+
+  .skip { position: absolute; left: 12px; top: -80px; z-index: 10; padding: 12px 18px; border-radius: 16px;
+          background: var(--white); box-shadow: var(--shadow-strong); font-weight: 700; }
+  .skip:focus { top: 12px; }
+
+  /* ---------- botões ---------- */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px;
+         padding: 12px 24px; border-radius: 16px; font-weight: 700; font-size: 16px; line-height: 1.25;
+         text-decoration: none; text-align: center; transition: scale .15s var(--spring); }
+  .btn:active { scale: .96; }
+  .btn .icon { width: 20px; height: 20px; }
+  .btn-primary { background: var(--brand-text); color: var(--white); box-shadow: var(--shadow-strong); }
+  .btn-small { min-height: 44px; padding: 8px 18px; font-size: 15px; }
+
+  /* ---------- topo ---------- */
+  header .wrap { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding-top: 16px; padding-bottom: 8px; }
+  .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; color: var(--ink); text-decoration: none;
+           font-size: 20px; font-weight: 800; letter-spacing: -.02em; border-radius: 12px; }
+  .brand svg { width: 40px; height: 40px; }
+  header nav { display: flex; gap: 4px; order: 3; width: 100%; justify-content: center; margin-top: 8px; }
+  .navlink { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 99px;
+             color: var(--ink); font-weight: 600; font-size: 15px; text-decoration: none;
+             transition: background-color .15s, scale .15s var(--spring); }
+  .navlink:hover { background: var(--white); }
+  .navlink:active { scale: .96; }
+  @media (min-width: 720px) {
+    header nav { order: 0; width: auto; margin: 0 8px 0 0; }
+  }
+
+  /* ---------- abertura ---------- */
+  .hero { display: grid; gap: 48px; align-items: center; padding-top: 28px; padding-bottom: 72px; }
+  .hero-text { text-align: center; }
+  h1 { font-size: clamp(32px, 20px + 2.9vw, 56px); font-weight: 800; letter-spacing: -.028em; line-height: 1.1; }
+  .lead { margin: 20px auto 0; max-width: 32ch; color: var(--slate); font-size: clamp(17px, 14px + .6vw, 21px); text-wrap: pretty; }
+  .hero-actions { margin-top: 28px; }
+  .hero-note { margin-top: 16px; color: var(--slate); font-size: 14px; }
+  .hero-note a { font-weight: 600; }
+  .hero-art { position: relative; isolation: isolate; display: grid; place-items: center; }
+  .hero-caption { margin-top: 16px; color: var(--slate); font-size: 14px; text-align: center; }
+  @media (min-width: 760px) {
+    .hero { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); padding-top: 40px; padding-bottom: 96px; }
+    .hero-text { text-align: left; }
+    .lead { margin-left: 0; }
+  }
+
+  /* anéis de radar, como no app */
+  .rings { position: absolute; pointer-events: none; }
+  .rings i { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(59, 130, 246, .45);
+             background: rgba(59, 130, 246, .14); opacity: 0; animation: ring 2.6s linear infinite; }
+  .rings i:nth-child(2) { animation-delay: -1.733s; }
+  .rings i:nth-child(3) { animation-delay: -.867s; }
+  @keyframes ring {
+    0% { transform: scale(var(--core, .5)); opacity: 0; }
+    17% { opacity: .83; }
+    100% { transform: scale(1); opacity: 0; }
+  }
+  .hero-art .rings { z-index: -1; width: min(520px, 100%); aspect-ratio: 1; --core: .55; }
+  .hero-art .rings i { background: rgba(59, 130, 246, .05); border-color: rgba(59, 130, 246, .28); }
+
+  /* lente viva: eco do arco e reflexo que passeia */
+  .lens .echo { transform-origin: 54px 59px; animation: echo 2.8s linear infinite; opacity: 0; }
+  .lens .glint { animation: glint 7s linear infinite; }
+  @keyframes echo {
+    0% { transform: scale(1); opacity: .45; stroke-width: 6; }
+    70% { transform: scale(1.233); opacity: 0; stroke-width: 2.4; }
+    100% { transform: scale(1.233); opacity: 0; stroke-width: 2.4; }
+  }
+  @keyframes glint {
+    0%, 100% { transform: translate(0, 0); }
+    25% { transform: translate(-.9px, .9px); }
+    50% { transform: translate(-1.8px, 0); }
+    75% { transform: translate(-.9px, -.9px); }
+  }
+
+  /* ---------- seções ---------- */
+  section { padding: 56px 0; scroll-margin-top: 16px; }
+  .section-head { max-width: 640px; margin: 0 auto 36px; text-align: center; }
+  .section-head p { margin-top: 12px; color: var(--slate); font-size: 17px; text-wrap: pretty; }
+
+  .story { display: grid; gap: 28px; }
+  .story-text h2 { margin-bottom: 20px; }
+  .story-text p { color: var(--slate); font-size: clamp(18px, 15px + .7vw, 22px); line-height: 1.6; text-wrap: pretty; }
+  .story-text q { color: var(--ink); font-weight: 700; quotes: "“" "”"; }
+  /* em tela estreita o selo espremia a frase em cinco linhas */
+  @media (max-width: 479px) { .story .mode > .badge { display: none; } }
+  @media (min-width: 880px) { .story { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 64px; align-items: center; } }
+
+  /* cartão grande de ação, igual ao "Usar como câmera" */
+  .mode { display: flex; align-items: center; gap: 16px; padding: 22px 18px; border-radius: 24px; background: var(--white);
+          box-shadow: var(--shadow); color: var(--ink); text-decoration: none; transition: scale .15s var(--spring); }
+  .mode:active { scale: .96; }
+  .mode > .badge { width: 52px; height: 52px; border-radius: 17px; }
+  .mode-text { flex: 1; min-width: 0; }
+  .mode-text strong { display: block; font-size: 17px; line-height: 1.35; font-weight: 700; text-wrap: balance; }
+  .mode-text span { display: block; margin-top: 4px; color: var(--slate); font-size: 14px; line-height: 1.45; }
+  .mode > .chev { color: var(--blue-600); }
+  .mode.hi { background: var(--brand-text); color: var(--white); box-shadow: var(--shadow-strong); }
+  .mode.hi > .badge { background: rgba(255, 255, 255, .16); color: var(--white); }
+  .mode.hi .mode-text span { color: #EFF5FF; }
+  .mode.hi > .chev { color: var(--white); }
+  .mode.hi:focus-visible { outline-color: var(--ink); }
+
+  /* passos */
+  .steps { display: grid; gap: 16px; }
+  .step { display: flex; flex-direction: column; padding: 24px; }
+  .step-num { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 14px; background: var(--blue-100);
+              color: var(--blue-700); font-weight: 800; font-size: 18px; }
+  .step-art { height: 184px; display: flex; align-items: center; justify-content: center; margin: 8px 0 16px; }
+  .step h3 { font-size: 21px; margin-bottom: 8px; }
+  .step p { color: var(--slate); text-wrap: pretty; }
+  .step-art .mode { width: 100%; padding: 14px; gap: 12px; border-radius: 22px; }
+  .step-art .mode > .badge { width: 44px; height: 44px; border-radius: 14px; }
+  .step-art .mode-text strong { font-size: 15px; }
+  .step-art .mode-text span { font-size: 12px; }
+  .digits { display: flex; gap: 6px; width: 100%; max-width: 290px; }
+  .digits b { flex: 1; min-width: 0; height: 58px; display: grid; place-items: center; border-radius: 14px;
+              background: rgba(219, 234, 254, .75); color: var(--blue-700); font-size: 28px; font-weight: 800;
+              font-variant-numeric: tabular-nums; }
+  .digits b:nth-child(4) { margin-left: 8px; }
+  .watch-art { display: flex; align-items: center; gap: 16px; }
+  .watch-art .frame { padding: 8px; border-radius: 20px; background: var(--white); box-shadow: var(--shadow); }
+  .watch-art .video { width: 94px; border-radius: 12px; }
+  .video { aspect-ratio: 9 / 16; overflow: hidden; background: #bfe3ff; }
+  .video svg { width: 100%; height: 100%; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 99px; white-space: nowrap;
+          background: var(--white); box-shadow: var(--shadow); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .pill.live { background: var(--live-soft); color: var(--live-text); box-shadow: none; font-weight: 600; }
+  .dot { position: relative; width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--live); }
+  .dot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; opacity: 0;
+                animation: pulse 1.8s linear infinite; }
+  @keyframes pulse { from { transform: scale(1); opacity: .35; } to { transform: scale(2.4); opacity: 0; } }
+  /* telas médias: desenho de um lado, texto do outro */
+  @media (min-width: 620px) and (max-width: 899px) {
+    .step { display: grid; grid-template-columns: 270px minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 24px; }
+    .step-num { grid-column: 2; grid-row: 2; justify-self: start; margin-bottom: 12px; }
+    .step-art { grid-column: 1; grid-row: 1 / -1; margin: 0; }
+    .step h3 { grid-column: 2; grid-row: 3; }
+    .step p { grid-column: 2; grid-row: 4; }
+  }
+  @media (min-width: 900px) { .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+  /* vantagens */
+  .benefits { display: grid; gap: 16px; }
+  .benefit { display: flex; flex-direction: column; align-items: flex-start; padding: 22px; }
+  .benefit h3 { margin: 16px 0 6px; }
+  .benefit p { color: var(--slate); font-size: 15px; text-wrap: pretty; }
+  .benefit .demo { align-self: stretch; margin-top: auto; padding-top: 16px; }
+  @media (min-width: 600px) { .benefits { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1000px) { .benefits { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+  /* seletor segmentado: o indicador desliza */
+  .segmented { position: relative; display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 5px; border: 0;
+               border-radius: 99px; background: var(--blue-100); min-width: 0; }
+  .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+  .segmented label { position: relative; z-index: 1; display: grid; place-items: center; height: 44px; border-radius: 99px;
+                     color: var(--slate-strong); font-weight: 700; cursor: pointer; transition: color .25s, scale .15s var(--spring);
+                     -webkit-tap-highlight-color: transparent; }
+  .segmented label:active { scale: .96; }
+  .segmented input:checked + label { color: var(--blue-700); }
+  .segmented input:focus-visible + label { outline: 3px solid var(--blue-600); outline-offset: 2px; }
+  .segmented .thumb { position: absolute; left: 5px; top: 5px; width: calc(50% - 5px); height: 44px; border-radius: 99px;
+                      background: var(--white); box-shadow: 0 2px 8px rgba(37, 99, 235, .2);
+                      transition: transform .35s cubic-bezier(.34, 1.3, .64, 1); }
+  #cam-front:checked ~ .thumb { transform: translateX(100%); }
+
+  /* interruptor da marca */
+  .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px;
+                padding: 8px 14px; border-radius: 16px; background: var(--mist); font-weight: 700; font-size: 14px; cursor: pointer; }
+  .switch { position: relative; flex: none; width: 56px; height: 32px; }
+  .switch input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .switch span { position: absolute; inset: 0; overflow: hidden; border-radius: 99px; background: var(--blue-100); }
+  .switch span::before { content: ""; position: absolute; inset: 0; background: var(--brand-text); opacity: 0; transition: opacity .25s; }
+  .switch span::after { content: ""; position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; border-radius: 99px;
+                        background: var(--white); box-shadow: 0 2px 8px rgba(37, 99, 235, .35);
+                        transition: transform .3s var(--spring); }
+  .switch input:checked + span::before { opacity: 1; }
+  .switch input:checked + span::after { transform: translateX(24px); }
+  .switch input:focus-visible + span { outline: 3px solid var(--blue-600); outline-offset: 3px; }
+
+  /* ---------- telas ---------- */
+  .computer { max-width: 960px; margin: 0 auto; overflow: hidden; border-radius: 24px; background: var(--mist);
+              box-shadow: 0 16px 40px rgba(37, 99, 235, .14); }
+  .bar { display: flex; align-items: center; gap: 6px; padding: 12px 16px; background: var(--white); }
+  .bar i { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--blue-100); }
+  .bar span { margin-left: 10px; padding: 4px 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+              border-radius: 99px; background: var(--mist); color: var(--slate); font-size: 13px; }
+  .screen-web { display: flex; flex-direction: column; gap: 14px; padding: 16px; }
+  .web-top { display: flex; align-items: center; gap: 10px; }
+  .web-top .logo { width: 36px; height: 36px; }
+  .web-top .name { font-weight: 800; font-size: 18px; letter-spacing: -.02em; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding: 8px 14px 8px 12px; border-radius: 99px;
+          background: var(--blue-100); color: var(--blue-700); font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .chip .icon { width: 18px; height: 18px; }
+  .web-frame { display: flex; justify-content: center; padding: 12px; }
+  .web-frame .video { width: min(100%, 270px); border-radius: 16px; }
+  .dock { display: flex; justify-content: center; gap: 4px; align-self: center; padding: 10px; max-width: 100%; }
+  .dock span { display: flex; align-items: center; gap: 10px; padding: 0 8px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .dock i { width: 44px; height: 44px; display: grid; place-items: center; flex: none; border-radius: 14px;
+            background: var(--blue-100); color: var(--blue-700); }
+  .dock .out { color: var(--danger-text); }
+  .dock .out i { background: var(--danger-soft); color: var(--danger-text); }
+  @media (max-width: 599px) {
+    .dock { align-self: stretch; justify-content: space-between; }
+    .dock span { flex: 1; flex-direction: column; gap: 6px; padding: 0; font-size: 11px; }
+    .web-top .name { display: none; }
+    .screen-web { padding: 12px; }
+  }
+
+  .phones { display: grid; gap: 40px; justify-items: center; margin-top: 56px; }
+  .phones figure { width: 100%; max-width: 300px; text-align: center; }
+  figcaption { margin-top: 16px; color: var(--slate); font-size: 15px; text-align: center; text-wrap: balance; }
+  figcaption strong { display: block; color: var(--ink); font-size: 17px; }
+  @media (min-width: 720px) { .phones { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start; } }
+
+  /* celular: tudo dentro da tela é medido em --u (1 dp de uma tela de 360) */
+  .phone { width: 100%; padding: 9px; border-radius: 42px; background: var(--ink); box-shadow: 0 20px 44px rgba(37, 99, 235, .18); }
+  .hero-art .phone { max-width: 312px; }
+  .glass { container-type: inline-size; overflow: hidden; border-radius: 33px; background: var(--mist); }
+  .ui { --u: calc(100cqw / 360); position: relative; display: flex; flex-direction: column; gap: calc(14 * var(--u));
+        height: calc(760 * var(--u)); padding: calc(16 * var(--u)); overflow: hidden; line-height: 1.3; text-align: left;
+        background-image: radial-gradient(85% 40% at 100% 0, rgba(219, 234, 254, .85), rgba(219, 234, 254, 0)); }
+  .ui .card { border-radius: calc(24 * var(--u)); box-shadow: 0 calc(8 * var(--u)) calc(22 * var(--u)) rgba(37, 99, 235, .12); }
+  .ui .icon { width: calc(22 * var(--u)); height: calc(22 * var(--u)); }
+
+  .v-top { display: flex; align-items: center; gap: calc(12 * var(--u)); min-height: calc(40 * var(--u)); }
+  .v-top .logo { width: calc(40 * var(--u)); height: calc(40 * var(--u)); }
+  .ui .pill { gap: calc(8 * var(--u)); padding: calc(8 * var(--u)) calc(14 * var(--u)); font-size: calc(13 * var(--u)); }
+  .ui .dot { width: calc(10 * var(--u)); height: calc(10 * var(--u)); }
+  .ui .chip { gap: calc(8 * var(--u)); padding: calc(9 * var(--u)) calc(15 * var(--u)); font-size: calc(14 * var(--u)); }
+  .ui .chip .icon { width: calc(19 * var(--u)); height: calc(19 * var(--u)); }
+  .v-frame { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .v-frame .video { width: calc(304 * var(--u)); border-radius: calc(16 * var(--u)); }
+  .v-dock { display: grid; grid-template-columns: repeat(4, 1fr); height: calc(98 * var(--u)); align-content: center; }
+  .v-dock span { display: flex; flex-direction: column; align-items: center; gap: calc(6 * var(--u)); font-size: calc(13 * var(--u)); font-weight: 700; }
+  .v-dock i { width: calc(46 * var(--u)); height: calc(46 * var(--u)); display: grid; place-items: center;
+              border-radius: calc(15 * var(--u)); background: var(--blue-100); color: var(--blue-700); }
+  .v-dock .out { color: var(--danger-text); }
+  .v-dock .out i { background: var(--danger-soft); }
+
+  .center { align-items: stretch; text-align: center; justify-content: center; }
+  .radar { position: relative; align-self: center; display: grid; place-items: center; flex: none;
+           width: calc(260 * var(--u)); height: calc(260 * var(--u)); }
+  .radar .rings { inset: 0; --core: .49; }
+  .radar .logo { position: relative; width: calc(128 * var(--u)); height: calc(128 * var(--u)); border-radius: 28%;
+                 box-shadow: 0 calc(14 * var(--u)) calc(30 * var(--u)) rgba(37, 99, 235, .32); }
+  .ui-name { font-size: calc(34 * var(--u)); font-weight: 800; letter-spacing: -.025em; }
+  .ui-sub { margin-top: calc(-8 * var(--u)); color: var(--slate); font-size: calc(16 * var(--u)); }
+  .ui .mode { gap: calc(16 * var(--u)); padding: calc(18 * var(--u)); border-radius: calc(24 * var(--u)); text-align: left; }
+  .ui .mode > .badge { width: calc(52 * var(--u)); height: calc(52 * var(--u)); border-radius: calc(17 * var(--u)); }
+  .ui .mode .icon { width: calc(26 * var(--u)); height: calc(26 * var(--u)); }
+  .ui .mode-text strong { font-size: calc(17 * var(--u)); }
+  .ui .mode-text span { margin: 0; font-size: calc(14 * var(--u)); }
+  .ui .mode.hi { box-shadow: 0 calc(10 * var(--u)) calc(24 * var(--u)) rgba(37, 99, 235, .3); }
+  .ui-hint { display: flex; align-items: center; gap: calc(12 * var(--u)); padding: 0 calc(4 * var(--u));
+             color: var(--slate); font-size: calc(13 * var(--u)); text-align: left; }
+  .ui-hint .icon { color: var(--blue-600); }
+  .spacer { flex: 1; }
+
+  .login .radar { width: calc(280 * var(--u)); height: calc(250 * var(--u)); }
+  .login .radar .rings { inset: auto; width: calc(280 * var(--u)); height: calc(280 * var(--u)); }
+  .login .radar .logo { width: calc(112 * var(--u)); height: calc(112 * var(--u)); }
+  .login .form { position: relative; padding: calc(20 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u)); }
+  .boxes { display: flex; gap: calc(6 * var(--u)); }
+  .boxes b { flex: 1; height: calc(56 * var(--u)); display: grid; place-items: center; border-radius: calc(16 * var(--u));
+             background: var(--mist); box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--blue-100);
+             font-size: calc(28 * var(--u)); font-weight: 800; }
+  .boxes b:nth-child(4) { margin-left: calc(8 * var(--u)); }
+  .boxes b.filled { background: var(--white); box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--blue-500),
+                    0 calc(6 * var(--u)) calc(14 * var(--u)) rgba(37, 99, 235, .12); }
+  .login .wifi { display: flex; align-items: center; justify-content: center; gap: calc(8 * var(--u));
+                 color: var(--slate); font-size: calc(13 * var(--u)); }
+  .login .wifi .icon { width: calc(18 * var(--u)); height: calc(18 * var(--u)); color: var(--blue-600); }
+  .ui-btn { display: flex; align-items: center; justify-content: center; height: calc(56 * var(--u)); margin-top: calc(20 * var(--u));
+            border-radius: calc(16 * var(--u)); background: var(--brand-text); color: var(--white);
+            font-size: calc(17 * var(--u)); font-weight: 700; box-shadow: 0 calc(8 * var(--u)) calc(20 * var(--u)) rgba(37, 99, 235, .28); }
+
+  .a-top { display: flex; align-items: center; gap: calc(14 * var(--u)); }
+  .a-back { width: calc(48 * var(--u)); height: calc(48 * var(--u)); display: grid; place-items: center; border-radius: 50%;
+            background: var(--white); box-shadow: 0 calc(4 * var(--u)) calc(14 * var(--u)) rgba(37, 99, 235, .12); }
+  .a-title { flex: 1; font-size: calc(26 * var(--u)); font-weight: 800; letter-spacing: -.02em; }
+  .a-video { height: calc(320 * var(--u)); flex: none; display: flex; justify-content: center; padding: calc(12 * var(--u)); }
+  .a-video .video { height: 100%; border-radius: calc(16 * var(--u)); }
+  .a-viewers { display: flex; align-items: center; gap: calc(12 * var(--u)); padding: calc(12 * var(--u)); }
+  .a-viewers .radar { width: calc(72 * var(--u)); height: calc(72 * var(--u)); }
+  .a-viewers .radar .rings { --core: .61; }
+  .a-viewers .radar .logo { width: calc(44 * var(--u)); height: calc(44 * var(--u)); box-shadow: none; }
+  .a-viewers div:nth-child(2) { flex: 1; }
+  .a-viewers strong { display: block; font-size: calc(17 * var(--u)); }
+  .a-viewers small { color: var(--slate); font-size: calc(14 * var(--u)); }
+  .a-viewers .count { padding-right: calc(12 * var(--u)); color: var(--blue-700); font-size: calc(28 * var(--u)); font-weight: 800; }
+  .a-select { display: grid; grid-template-columns: 1fr 1fr; flex: none; padding: calc(5 * var(--u)); border-radius: 99px; background: var(--blue-100); text-align: center; }
+  .a-select span { display: grid; place-items: center; height: calc(48 * var(--u)); border-radius: 99px; color: var(--slate-strong);
+                   font-size: calc(16 * var(--u)); font-weight: 700; }
+  .a-select span.on { background: var(--white); color: var(--blue-700); box-shadow: 0 calc(2 * var(--u)) calc(8 * var(--u)) rgba(37, 99, 235, .2); }
+  .a-code { padding: calc(20 * var(--u)); }
+  .a-code strong { display: block; margin-bottom: calc(12 * var(--u)); font-size: calc(17 * var(--u)); }
+  .ui .digits { max-width: none; gap: calc(6 * var(--u)); }
+  .ui .digits b { height: calc(62 * var(--u)); border-radius: calc(14 * var(--u)); font-size: calc(30 * var(--u)); }
+  .ui .digits b:nth-child(4) { margin-left: calc(8 * var(--u)); }
+
+  /* ---------- baixar ---------- */
+  .downloads { display: grid; gap: 16px; }
+  .downloads li { display: grid; }
+  .downloads .mode-text strong { font-size: 19px; }
+  .downloads code { font: inherit; font-weight: 600; }
+  @media (min-width: 800px) { .downloads { grid-template-columns: 1fr 1fr; } }
+  .together { margin: 16px 0 32px; color: var(--slate); text-align: center; }
+  .install { display: grid; gap: 16px; }
+  .install > div { padding: 26px; }
+  .install h3 { margin-bottom: 16px; }
+  .install ol { counter-reset: n; display: grid; gap: 14px; }
+  .install li { counter-increment: n; display: flex; gap: 12px; align-items: flex-start; }
+  .install li::before { content: counter(n); flex: none; width: 28px; height: 28px; display: grid; place-items: center;
+                        border-radius: 10px; background: var(--blue-100); color: var(--blue-700); font-weight: 800; font-size: 14px; }
+  .tip p { color: var(--slate); text-wrap: pretty; }
+  .tip h3 { display: flex; align-items: center; gap: 14px; }
+  @media (min-width: 800px) {
+    .install { grid-template-columns: 1fr 1fr; }
+    .install h3 { display: flex; align-items: center; min-height: 48px; }
+  }
+
+  /* ---------- sinceridade ---------- */
+  .honest { display: grid; gap: 16px; }
+  .honest > div { padding: 26px; }
+  .honest h3 { display: flex; align-items: center; gap: 14px; min-height: 48px; margin-bottom: 8px; font-size: 20px; }
+  .nots li { display: flex; gap: 14px; padding: 16px 0; }
+  .nots li + li { border-top: 1px solid var(--blue-100); }
+  .nots .icon { margin-top: 1px; color: var(--blue-600); }
+  .nots strong { display: block; }
+  .nots span, .safety li { color: var(--slate); }
+  .safety ul { margin-top: 12px; display: grid; gap: 14px; }
+  .safety li { display: flex; gap: 12px; }
+  .safety li .icon { width: 20px; height: 20px; margin-top: 2px; color: var(--blue-600); }
+  .safety strong { color: var(--ink); }
+  @media (min-width: 880px) { .honest { grid-template-columns: 1fr 1fr; } }
+
+  /* ---------- perguntas ---------- */
+  .faq { max-width: 760px; margin: 0 auto; display: grid; gap: 12px; }
+  .faq details { border-radius: 24px; }
+  .faq summary { display: flex; align-items: center; gap: 16px; min-height: 68px; padding: 18px 22px; border-radius: 24px;
+                 cursor: pointer; font-weight: 700; font-size: 17px; line-height: 1.35; list-style: none;
+                 -webkit-tap-highlight-color: transparent; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary .icon { margin-left: auto; color: var(--blue-600); transition: transform .25s var(--ease); }
+  .faq details[open] summary .icon { transform: rotate(90deg); }
+  .faq details p { padding: 0 22px 22px; color: var(--slate); text-wrap: pretty; }
+  .faq details[open] p { animation: rise .25s var(--ease); }
+
+  /* ---------- chamada final ---------- */
+  .final { display: flex; flex-direction: column; align-items: center; padding: 24px 24px 48px; text-align: center; }
+  .final .radar { --u: 1px; width: 230px; height: 230px; }
+  .final .radar .logo { width: 112px; height: 112px; }
+  .final .radar .rings { --core: .49; }
+  .final p { margin: 14px 0 28px; max-width: 40ch; color: var(--slate); font-size: 17px; text-wrap: pretty; }
+  .final small { margin-top: 18px; font-size: 14px; color: var(--slate); }
+
+  footer { padding: 32px 0 40px; color: var(--slate); font-size: 14px; text-align: center; }
+  footer a { display: inline-block; padding: 6px 4px; font-weight: 600; }
+  footer p + p { margin-top: 6px; }
+
+  /* ---------- entrada: blocos sobem 16 px em cascata (roda mesmo com "reduzir movimento") ---------- */
+  @keyframes rise { from { opacity: 0; translate: 0 16px; } }
+  .enter { animation: rise .4s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
+  /* a classe .js só existe se o script conseguiu observar a rolagem: sem ele, tudo aparece */
+  .js .reveal { opacity: 0; translate: 0 16px; }
+  .js .reveal.in { opacity: 1; translate: 0 0;
+                   transition: opacity .4s var(--ease) calc(var(--i, 0) * 60ms), translate .4s var(--ease) calc(var(--i, 0) * 60ms),
+                               scale .15s var(--spring); }
+  .js .reveal:focus-within { opacity: 1; translate: 0 0; }
+  @media print { .js .reveal { opacity: 1; translate: 0 0; } }
+</style>
+</head>
+<body>
+
+<!-- Símbolos: lente, cena desenhada e ícones de traço do app -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#1D4ED8"/><stop offset=".5" stop-color="#3B82F6"/><stop offset="1" stop-color="#38BDF8"/>
+    </linearGradient>
+  </defs>
+  <symbol id="lens" viewBox="18 18 72 72">
+    <rect x="18" y="18" width="72" height="72" rx="20" fill="url(#brand)"/>
+    <path d="M32.8 37.8A30 30 0 0 1 75.2 37.8" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="54" cy="59" r="18" fill="none" stroke="#fff" stroke-width="8"/>
+    <circle cx="54" cy="59" r="8" fill="#fff"/>
+    <circle cx="57" cy="56" r="2.6" fill="#2563EB"/>
+  </symbol>
+  <!-- ilustração original: o portão visto da janela -->
+  <symbol id="scene" viewBox="0 0 360 640">
+    <rect width="360" height="640" fill="#bfe3ff"/><circle cx="296" cy="78" r="34" fill="#fff3b8"/>
+    <g fill="#fff"><ellipse cx="86" cy="96" rx="46" ry="17"/><ellipse cx="116" cy="84" rx="30" ry="18"/></g>
+    <rect x="0" y="170" width="150" height="170" fill="#e9d3b4"/><path d="M-10 176L75 110L160 176Z" fill="#b5654a"/>
+    <rect x="24" y="210" width="38" height="44" fill="#6f9fc9"/><rect x="88" y="210" width="38" height="44" fill="#6f9fc9"/>
+    <rect x="190" y="195" width="170" height="145" fill="#d9e2ee"/><path d="M182 200L275 138L368 200Z" fill="#5b6b8c"/>
+    <rect x="0" y="330" width="360" height="110" fill="#8b96a8"/><path d="M14 386h60M120 386h60M226 386h60M332 386h28" stroke="#fff" stroke-width="6"/>
+    <g><rect x="150" y="268" width="168" height="86" rx="12" fill="#fff"/><path d="M318 292h22l18 30v32h-40z" fill="#fff"/>
+    <rect x="322" y="299" width="20" height="22" fill="#6f9fc9"/><rect x="168" y="292" width="92" height="12" rx="6" fill="#2563eb"/><rect x="168" y="312" width="62" height="10" rx="5" fill="#38bdf8"/>
+    <circle cx="194" cy="358" r="20" fill="#27324a"/><circle cx="308" cy="358" r="20" fill="#27324a"/><circle cx="194" cy="358" r="8" fill="#c9d3e3"/><circle cx="308" cy="358" r="8" fill="#c9d3e3"/></g>
+    <rect x="0" y="440" width="360" height="200" fill="#cdbfa8"/><path d="M0 500h360M0 570h360" stroke="#bcac92" stroke-width="3"/>
+    <g><circle cx="150" cy="398" r="22" fill="#c98f6b"/><path d="M128 390a22 22 0 0 1 44 0z" fill="#1d4ed8"/><rect x="166" y="386" width="14" height="6" rx="3" fill="#1d4ed8"/>
+    <rect x="122" y="420" width="56" height="86" rx="18" fill="#2563eb"/><rect x="128" y="498" width="18" height="62" rx="8" fill="#27324a"/><rect x="156" y="498" width="18" height="62" rx="8" fill="#27324a"/>
+    <rect x="156" y="442" width="70" height="56" rx="5" fill="#d9a066"/><path d="M191 442v56" stroke="#a8743f" stroke-width="9"/><circle cx="164" cy="476" r="10" fill="#c98f6b"/></g>
+    <g stroke="#2f3b55" stroke-width="9" stroke-linecap="round"><path d="M6 470v170M50 452v188M94 470v170M266 470v170M310 452v188M354 470v170" fill="none"/><path d="M0 500h100M260 500h100M0 610h100M260 610h100" fill="none"/></g>
+  </symbol>
+
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><path d="M5 6h8a2.5 2.5 0 0 1 2.5 2.5v7a2.5 2.5 0 0 1-2.5 2.5H5a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 5 6zM15.5 10.5l6-3.2v9.4l-6-3.2"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.4-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.4 6.5-9.5 6.5S2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6z"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17zM3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 10.5h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5l7 2.8v5.2c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.3zM9 12l2.2 2.2L15.2 10"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.5v8M7.2 6.6a7.8 7.8 0 1 0 9.6 0"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M4.5 10a11 11 0 0 1 15 0M8 13.8a6 6 0 0 1 8 0M12 18h.01"/></symbol>
+  <symbol id="i-wifioff" viewBox="0 0 24 24"><path d="M3 3l18 18M8.8 16a4.6 4.6 0 0 1 6.4 0M5.3 12.5a10 10 0 0 1 4.8-2.6M2.2 9a15 15 0 0 1 4-2.6M10.5 5.6a14.5 14.5 0 0 1 11.3 3.4M16.5 11.2a10 10 0 0 1 2.2 1.4M12 19.5h.01"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17zM12 8v4.5M12 16h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5.5 12.5l4.3 4.3L18.5 8"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M19.5 9.5A8 8 0 0 0 5 8M4.5 14.5A8 8 0 0 0 19 16M5 3.5V8h4.5M19 20.5V16h-4.5"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M11 5L6.5 9H3v6h3.5L11 19zM15 9a4 4 0 0 1 0 6M18 6a8.5 8.5 0 0 1 0 12"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24"><path d="M3 9a2 2 0 0 1 2-2h2.5L9 4.5h6L16.5 7H19a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7z"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></symbol>
+  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15.5 8l4 4-4 4M19.5 12H9"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M8.5 3h7A2.5 2.5 0 0 1 18 5.500v13a2.5 2.5 0 0 1-2.500 2.500h-7A2.5 2.5 0 0 1 6 18.500v-13A2.5 2.5 0 0 1 8.500 3zM11 17.500h2"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+</svg>
+
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+<header>
+  <div class="wrap enter">
+    <a class="brand" href="#" aria-label="PhoneCam, voltar ao topo">
+      <svg aria-hidden="true"><use href="#lens"/></svg>
+      <span>PhoneCam</span>
+    </a>
+    <nav aria-label="Principal">
+      <a class="navlink" href="#como-funciona">Como funciona</a>
+      <a class="navlink" href="#perguntas">Perguntas</a>
+      <a class="navlink" href="https://github.com/felipeestreladev/phonecam">GitHub</a>
+    </nav>
+    <a class="btn btn-primary btn-small" href="#baixar">Baixar</a>
+  </div>
+</header>
+
+<main id="conteudo" tabindex="-1">
+
+  <div class="wrap hero">
+    <div class="hero-text">
+      <h1 class="enter" style="--i:1">Cansou de ficar esperando na janela pra ver se a encomenda chegou?</h1>
+      <p class="lead enter" style="--i:2">Deixe o celular velho na janela no seu lugar. Ele vigia, você assiste com som, de qualquer canto da casa.</p>
+      <div class="hero-actions enter" style="--i:3">
+        <a class="btn btn-primary" href="https://github.com/felipeestreladev/phonecam/releases/latest/download/PhoneCam.apk">
+          <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Baixar para Android
+        </a>
+      </div>
+      <p class="hero-note enter" style="--i:4">É grátis. Android 8 ou mais novo.<br>Celular mais antigo? <a href="#baixar">Tem a versão Lite</a>.</p>
+    </div>
+
+    <div class="hero-art enter" style="--i:3">
+      <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="phone" role="img" aria-label="Navegador de um celular assistindo ao vivo: desenho de um entregador com uma caixa no portão, com os botões Silenciar, Tirar foto, Ampliar e Sair">
+        <div class="glass">
+          <div class="ui">
+            <div class="v-top">
+              <svg class="logo"><use href="#lens"/></svg>
+              <span class="pill"><span class="dot"></span>02:24</span>
+              <span class="chip"><svg class="icon"><use href="#i-flip"/></svg>Traseira</span>
+            </div>
+            <div class="v-frame card"><div class="video"><svg viewBox="0 0 360 640"><use href="#scene"/></svg></div></div>
+            <div class="v-dock card">
+              <span><i><svg class="icon"><use href="#i-sound"/></svg></i>Silenciar</span>
+              <span><i><svg class="icon"><use href="#i-photo"/></svg></i>Tirar foto</span>
+              <span><i><svg class="icon"><use href="#i-expand"/></svg></i>Ampliar</span>
+              <span class="out"><i><svg class="icon"><use href="#i-exit"/></svg></i>Sair</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="hero-caption">Assistindo pelo navegador do celular</p>
+    </div>
+  </div>
+
+  <section aria-labelledby="t-cena">
+    <div class="wrap story">
+      <div class="story-text reveal">
+        <h2 id="t-cena">Você conhece essa cena</h2>
+        <p>O aplicativo diz <q>saiu para entrega</q>. Você não toma banho. Não liga o liquidificador. Corre pra janela a cada barulho de moto. E o entregador aparece justamente nos dois minutos em que você saiu de perto.</p>
+      </div>
+      <div class="reveal" style="--i:2">
+        <a class="mode hi" href="#como-funciona">
+          <span class="badge"><svg class="icon" aria-hidden="true"><use href="#i-video"/></svg></span>
+          <span class="mode-text">
+            <strong>Com o PhoneCam, o celular que estava parado na gaveta espera na janela por você.</strong>
+            <span>Veja como funciona</span>
+          </span>
+          <svg class="icon chev" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section id="como-funciona" aria-labelledby="t-passos">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2 id="t-passos">Pronto em 3 passos</h2>
+        <p>Não precisa comprar câmera, furar parede nem criar conta.</p>
+      </div>
+      <ol class="steps">
+        <li class="step card reveal">
+          <span class="step-num" aria-hidden="true">1</span>
+          <div class="step-art" aria-hidden="true">
+            <div class="mode hi">
+              <span class="badge"><svg class="icon"><use href="#i-video"/></svg></span>
+              <span class="mode-text"><strong>Usar como câmera</strong><span>Este celular filma e transmite.</span></span>
+              <svg class="icon chev"><use href="#i-chevron"/></svg>
+            </div>
+          </div>
+          <h3>Ponha na janela</h3>
+          <p>Celular velho na tomada, virado pra rua. Abra o app e toque em “Usar como câmera”.</p>
+        </li>
+        <li class="step card reveal" style="--i:1">
+          <span class="step-num" aria-hidden="true">2</span>
+          <div class="step-art" aria-hidden="true">
+            <div class="digits"><b>4</b><b>8</b><b>1</b><b>5</b><b>2</b><b>0</b></div>
+          </div>
+          <h3>Pegue o código</h3>
+          <p>Toque em “Ligar vigia” (no Lite ela já começa ligada). A tela mostra um código de 6 números e o endereço na sua rede.</p>
+        </li>
+        <li class="step card reveal" style="--i:2">
+          <span class="step-num" aria-hidden="true">3</span>
+          <div class="step-art" aria-hidden="true">
+            <div class="watch-art">
+              <div class="frame"><div class="video"><svg viewBox="0 0 360 640"><use href="#scene"/></svg></div></div>
+              <span class="pill live"><span class="dot"></span>No ar</span>
+            </div>
+          </div>
+          <h3>Assista do sofá</h3>
+          <p>No outro celular ou no computador, no mesmo Wi-Fi: entre pelo endereço (ou pelo app), digite o código e pronto.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-vantagens">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2 id="t-vantagens">Por que você vai gostar</h2>
+      </div>
+      <ul class="benefits">
+        <li class="benefit card reveal">
+          <span class="badge"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg></span>
+          <h3>Usa o que você já tem</h3>
+          <p>Funciona em Android 4.1 ou mais novo. Aquele da gaveta serve.</p>
+        </li>
+        <li class="benefit card reveal" style="--i:1">
+          <span class="badge"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg></span>
+          <h3>Imagem e som</h3>
+          <p>Dá pra ouvir o interfone, o portão, o cachorro.</p>
+        </li>
+        <li class="benefit card reveal" style="--i:2">
+          <span class="badge"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></span>
+          <h3>Várias telas ao mesmo tempo</h3>
+          <p>A casa toda pode olhar junto, cada um na sua.</p>
+        </li>
+        <li class="benefit card reveal" style="--i:3">
+          <span class="badge"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg></span>
+          <h3>Sem instalar nada pra assistir</h3>
+          <p>Abriu o endereço no navegador, digitou o código, está vendo.</p>
+        </li>
+        <li class="benefit card reveal">
+          <span class="badge"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span>
+          <h3>Só entra com o código</h3>
+          <p>São 6 números. Errou cinco vezes, aquele aparelho fica bloqueado por 1 minuto.</p>
+        </li>
+        <li class="benefit card reveal" style="--i:1">
+          <span class="badge"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>
+          <h3>Fica dentro de casa</h3>
+          <p>Sem conta, sem nuvem, sem mensalidade. O vídeo não sai da sua rede.</p>
+        </li>
+        <li class="benefit card reveal" style="--i:2">
+          <span class="badge"><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg></span>
+          <h3>Religar sozinho</h3>
+          <p>Se o app fechar ou o celular reiniciar, a vigia volta. É só ligar e liberar o que o app pedir.</p>
+          <div class="demo">
+            <label class="switch-row">
+              <span>Religar sozinho</span>
+              <span class="switch"><input type="checkbox" role="switch" checked aria-label="Religar sozinho (demonstração)"><span></span></span>
+            </label>
+          </div>
+        </li>
+        <li class="benefit card reveal" style="--i:3">
+          <span class="badge"><svg class="icon" aria-hidden="true"><use href="#i-flip"/></svg></span>
+          <h3>Traseira ou frontal</h3>
+          <p>Você troca de câmera no próprio celular que vigia.</p>
+          <div class="demo">
+            <fieldset class="segmented" aria-label="Câmera (demonstração)">
+              <input type="radio" name="cam" id="cam-back" checked><label for="cam-back">Traseira</label>
+              <input type="radio" name="cam" id="cam-front"><label for="cam-front">Frontal</label>
+              <span class="thumb" aria-hidden="true"></span>
+            </fieldset>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-telas">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2 id="t-telas">É assim que fica</h2>
+        <p>No computador, no celular e no aplicativo. A cena da rua é um desenho, só pra ilustrar.</p>
+      </div>
+
+      <figure class="reveal">
+        <div class="computer" role="img" aria-label="Navegador do computador assistindo ao vivo: o desenho do entregador no portão numa moldura branca, com os controles embaixo">
+          <div class="bar"><i></i><i></i><i></i><span>http://192.168.0.10:5159</span></div>
+          <div class="screen-web">
+            <div class="web-top">
+              <svg class="logo"><use href="#lens"/></svg>
+              <span class="name">PhoneCam</span>
+              <span class="pill"><span class="dot"></span>02:24</span>
+              <span class="chip"><svg class="icon"><use href="#i-flip"/></svg>Traseira</span>
+            </div>
+            <div class="web-frame card"><div class="video"><svg viewBox="0 0 360 640"><use href="#scene"/></svg></div></div>
+            <div class="dock card">
+              <span><i><svg class="icon"><use href="#i-sound"/></svg></i>Silenciar</span>
+              <span><i><svg class="icon"><use href="#i-photo"/></svg></i>Tirar foto</span>
+              <span><i><svg class="icon"><use href="#i-expand"/></svg></i>Ampliar</span>
+              <span class="out"><i><svg class="icon"><use href="#i-exit"/></svg></i>Sair</span>
+            </div>
+          </div>
+        </div>
+        <figcaption><strong>No computador</strong>Pelo navegador, sem instalar nada.</figcaption>
+      </figure>
+
+      <div class="phones">
+        <figure class="reveal">
+          <div class="phone" role="img" aria-label="Tela de entrada no navegador do celular: digite o código que aparece no celular-câmera e toque em Conectar">
+            <div class="glass">
+              <div class="ui center login">
+                <div class="radar">
+                  <div class="rings"><i></i><i></i><i></i></div>
+                  <svg class="logo"><use href="#lens"/></svg>
+                </div>
+                <div class="ui-name">PhoneCam</div>
+                <div class="ui-sub">Digite o código que<br>aparece no celular-câmera.</div>
+                <div class="form card">
+                  <div class="boxes"><b class="filled">4</b><b class="filled">8</b><b class="filled">1</b><b></b><b></b><b></b></div>
+                  <div class="ui-btn">Conectar</div>
+                </div>
+                <div class="wifi"><svg class="icon"><use href="#i-wifi"/></svg>Use a mesma rede Wi-Fi nos dois aparelhos.</div>
+              </div>
+            </div>
+          </div>
+          <figcaption><strong>No celular</strong>Também no navegador: é só digitar o código.</figcaption>
+        </figure>
+
+        <figure class="reveal" style="--i:1">
+          <div class="phone" role="img" aria-label="Tela inicial do aplicativo PhoneCam, com as opções Usar como câmera e Assistir uma câmera">
+            <div class="glass">
+              <div class="ui center">
+                <span class="spacer"></span>
+                <div class="radar">
+                  <div class="rings"><i></i><i></i><i></i></div>
+                  <svg class="logo lens" viewBox="18 18 72 72">
+                    <rect x="18" y="18" width="72" height="72" rx="20" fill="url(#brand)"/>
+                    <path class="echo" d="M32.8 37.8A30 30 0 0 1 75.2 37.8" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+                    <path d="M32.8 37.8A30 30 0 0 1 75.2 37.8" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+                    <circle cx="54" cy="59" r="18" fill="none" stroke="#fff" stroke-width="8"/>
+                    <circle cx="54" cy="59" r="8" fill="#fff"/>
+                    <circle class="glint" cx="57" cy="56" r="2.6" fill="#2563EB"/>
+                  </svg>
+                </div>
+                <div class="ui-name">PhoneCam</div>
+                <div class="ui-sub">Sua câmera de vigia,<br>dentro da sua rede.</div>
+                <span class="spacer"></span>
+                <div class="mode hi">
+                  <span class="badge"><svg class="icon"><use href="#i-video"/></svg></span>
+                  <span class="mode-text"><strong>Usar como câmera</strong><span>Este celular filma e transmite.</span></span>
+                  <svg class="icon chev"><use href="#i-chevron"/></svg>
+                </div>
+                <div class="mode">
+                  <span class="badge"><svg class="icon"><use href="#i-eye"/></svg></span>
+                  <span class="mode-text"><strong>Assistir uma câmera</strong><span>Veja e ouça outro celular.</span></span>
+                  <svg class="icon chev"><use href="#i-chevron"/></svg>
+                </div>
+                <div class="ui-hint"><svg class="icon"><use href="#i-globe"/></svg><span>Qualquer navegador também assiste: basta abrir o endereço mostrado no celular-câmera.</span></div>
+              </div>
+            </div>
+          </div>
+          <figcaption><strong>No aplicativo</strong>Escolha: vigiar ou assistir.</figcaption>
+        </figure>
+
+        <figure class="reveal" style="--i:2">
+          <div class="phone" role="img" aria-label="Modo câmera do aplicativo, no ar: imagem da câmera, uma pessoa assistindo, escolha entre Traseira e Frontal e o código de acesso">
+            <div class="glass">
+              <div class="ui">
+                <div class="a-top">
+                  <span class="a-back"><svg class="icon"><use href="#i-back"/></svg></span>
+                  <span class="a-title">Modo câmera</span>
+                  <span class="pill live"><span class="dot"></span>No ar</span>
+                </div>
+                <div class="a-video card"><div class="video"><svg viewBox="0 0 360 640"><use href="#scene"/></svg></div></div>
+                <div class="a-viewers card">
+                  <div class="radar"><div class="rings"><i></i><i></i><i></i></div><svg class="logo"><use href="#lens"/></svg></div>
+                  <div><strong>Assistindo agora</strong><small>Pode apagar a tela.</small></div>
+                  <span class="count">1</span>
+                </div>
+                <div class="a-select"><span class="on">Traseira</span><span>Frontal</span></div>
+                <div class="a-code card">
+                  <strong>Código de acesso</strong>
+                  <div class="digits"><b>4</b><b>8</b><b>1</b><b>5</b><b>2</b><b>0</b></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption><strong>No celular que vigia</strong>O código fica na tela, pronto pra usar.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="baixar" aria-labelledby="t-baixar">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2 id="t-baixar">Qual baixar</h2>
+        <p>Depende só da idade do celular. Os dois são grátis.</p>
+      </div>
+      <ul class="downloads">
+        <li class="reveal">
+          <a class="mode hi" href="https://github.com/felipeestreladev/phonecam/releases/latest/download/PhoneCam.apk">
+            <span class="badge"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span>
+            <span class="mode-text"><strong>PhoneCam.apk</strong><span>Android 8 ou mais novo · cerca&nbsp;de&nbsp;55&nbsp;MB</span></span>
+            <svg class="icon chev" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </a>
+        </li>
+        <li class="reveal" style="--i:1">
+          <a class="mode" href="https://github.com/felipeestreladev/phonecam/releases/latest/download/PhoneCam-Lite.apk">
+            <span class="badge"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span>
+            <span class="mode-text"><strong>PhoneCam-Lite.apk</strong><span>Android 4.1 a 7.1 · menos&nbsp;de&nbsp;1&nbsp;MB</span></span>
+            <svg class="icon chev" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </a>
+        </li>
+      </ul>
+      <p class="together reveal">Os dois conversam entre si: um vigia e o outro assiste, em qualquer combinação.</p>
+      <div class="install">
+        <div class="card reveal">
+          <h3>Como instalar</h3>
+          <ol>
+            <li><span>Baixe o arquivo direto no próprio celular.</span></li>
+            <li><span>Abra e permita a instalação de “fontes desconhecidas”.</span></li>
+            <li><span>No celular que vai ficar na janela, toque em “Usar como câmera” e depois em “Ligar vigia” (o Lite liga direto).</span></li>
+          </ol>
+        </div>
+        <div class="card tip reveal" style="--i:1">
+          <h3><span class="badge"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>Dica pra vigiar a entrega</h3>
+          <p>Deixe o celular na tomada, apoiado na janela, com a lente encostada no vidro pra não refletir. E ligue o “Religar sozinho” (com senha de tela, pode ser preciso destravar depois de reiniciar).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-sincero">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2 id="t-sincero">Sendo bem sincero</h2>
+        <p>Melhor saber antes de baixar.</p>
+      </div>
+      <div class="honest">
+        <div class="card nots reveal">
+          <h3>O que ele não faz</h3>
+          <ul>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-wifioff"/></svg><div><strong>Não funciona fora de casa.</strong><span>Os aparelhos precisam estar na mesma rede Wi-Fi (ou no roteador do próprio celular).</span></div></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-video"/></svg><div><strong>Não grava vídeo.</strong><span>É só ao vivo.</span></div></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><div><strong>Não avisa quando alguém chega.</strong><span>Você olha quando quiser.</span></div></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg><div><strong>iPhone não serve de câmera.</strong><span>Pra vigiar, só Android.</span></div></li>
+          </ul>
+        </div>
+        <div class="card safety reveal" style="--i:1">
+          <h3><span class="badge"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>Segurança</h3>
+          <ul>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Use na <strong>sua</strong> rede Wi-Fi, com senha.</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>O código de acesso viaja <strong>sem criptografia</strong> dentro da rede local.</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Com o PhoneCam vigiando e um app ou navegador atual assistindo, imagem e som vão criptografados (WebRTC).</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Com o Lite (de qualquer lado) ou num navegador antigo, imagem e som <strong>não são criptografados</strong>.</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Não abra a porta 5159 no roteador para a internet.</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="perguntas" aria-labelledby="t-perguntas">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2 id="t-perguntas">Perguntas rápidas</h2>
+      </div>
+      <div class="faq">
+        <details class="card reveal">
+          <summary>Precisa de internet?<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <p>Não. Precisa só do Wi-Fi.</p>
+        </details>
+        <details class="card reveal" style="--i:1">
+          <summary>Posso apagar a tela do celular que vigia?<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <p>Pode. Ele continua vigiando.</p>
+        </details>
+        <details class="card reveal" style="--i:2">
+          <summary>Gasta muita bateria?<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <p>Gasta. Deixe na tomada.</p>
+        </details>
+        <details class="card reveal" style="--i:3">
+          <summary>Em que aparelhos foi testado?<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <p>Testes automáticos em emuladores com Android 4.1, 4.4 e 16, e uso real em um Motorola Edge 60 assistido por um computador. A página para navegadores antigos foi conferida no Chrome. Assistir pelo Safari (iPhone) e pelo Firefox ainda não foi testado.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-final">
+    <div class="wrap">
+      <div class="final card reveal">
+        <div class="radar" aria-hidden="true">
+          <div class="rings"><i></i><i></i><i></i></div>
+          <svg class="logo lens" viewBox="18 18 72 72">
+            <rect x="18" y="18" width="72" height="72" rx="20" fill="url(#brand)"/>
+            <path class="echo" d="M32.8 37.8A30 30 0 0 1 75.2 37.8" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+            <path d="M32.8 37.8A30 30 0 0 1 75.2 37.8" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="54" cy="59" r="18" fill="none" stroke="#fff" stroke-width="8"/>
+            <circle cx="54" cy="59" r="8" fill="#fff"/>
+            <circle class="glint" cx="57" cy="56" r="2.6" fill="#2563EB"/>
+          </svg>
+        </div>
+        <h2 id="t-final">Chega de plantão na janela</h2>
+        <p>Pega o celular que está na gaveta, coloca ele pra esperar a entrega e vai cuidar da vida.</p>
+        <a class="btn btn-primary" href="https://github.com/felipeestreladev/phonecam/releases/latest/download/PhoneCam.apk">
+          <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Baixar para Android
+        </a>
+        <small>Android 4.1 a 7.1? <a href="https://github.com/felipeestreladev/phonecam/releases/latest/download/PhoneCam-Lite.apk">Baixe o PhoneCam Lite</a>.</small>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><a href="https://github.com/felipeestreladev/phonecam">PhoneCam no GitHub</a> · <a href="https://github.com/felipeestreladev/phonecam/releases/latest">Última versão</a></p>
+    <p>As telas e a cena de rua desta página são desenhos, só pra ilustrar.</p>
+  </div>
+</footer>
+
+<script>
+  // Blocos sobem e aparecem quando entram na tela. Sem script, já ficam visíveis.
+  (function () {
+    if (!('IntersectionObserver' in window)) return;
+    var seen = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting && entry.boundingClientRect.top > 0) return;
+        entry.target.classList.add('in');
+        seen.unobserve(entry.target);
+      });
+    }, { rootMargin: '0px 0px -40px 0px' });
+    document.querySelectorAll('.reveal').forEach(function (el) { seen.observe(el); });
+    document.documentElement.classList.add('js');
+  })();
+</script>
+</body>
+</html>

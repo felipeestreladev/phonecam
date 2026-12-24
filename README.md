@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/hero.png" alt="PhoneCam: sua encomenda chegou e você viu do sofá" width="100%">
+  <img src="docs/og.png" alt="PhoneCam: sua encomenda chegou e você viu do sofá" width="100%">
 </p>
 
 <h1 align="center">Cansou de ficar esperando na janela pra ver se a encomenda chegou?</h1>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><b>⬇️ Baixar o PhoneCam</b></a>
+  <a href="https://felipeestreladev.github.io/phonecam/"><b>🌐 Ver o site</b></a> &nbsp;·&nbsp; <a href="../../releases/latest"><b>⬇️ Baixar o PhoneCam</b></a>
 </p>
 
 ---
@@ -34,10 +34,10 @@ quando quiser saber, olha na tela: do outro celular, do notebook, do computador.
 | 📱 **Aproveita o que você já tem** | Funciona em Android **4.1 ou mais novo**. Não precisa comprar câmera. |
 | 🔊 **Imagem e som** | Ouça o interfone, o portão, o cachorro. |
 | 👨‍👩‍👧 **A casa toda assiste** | Várias telas ao mesmo tempo. |
-| 🌐 **Sem instalar em quem assiste** | Abriu o navegador, digitou o código, está vendo. |
+| 🌐 **Sem instalar em quem assiste** | Abriu o navegador, digitou o endereço e o código, está vendo. |
 | 🔒 **Só entra quem tem o código** | 6 números. Cinco erros seguidos bloqueiam o aparelho por 1 minuto. |
 | 🏠 **Fica dentro de casa** | Sem conta, sem nuvem, sem mensalidade. Nada sai da sua rede. |
-| 🔁 **Religa sozinho** | Caiu a energia ou o app fechou? A vigia volta. |
+| 🔁 **Religa sozinho** | O app fechou ou o celular reiniciou? A vigia volta, se a opção estiver ligada. |
 | 🔄 **Troca de câmera** | Traseira ou frontal, escolhida no celular que vigia. |
 
 ## Do computador
@@ -82,15 +82,15 @@ Pra você não se enganar:
 
 - **Não funciona fora de casa.** Os aparelhos precisam estar na mesma rede Wi-Fi (ou no roteador do próprio
   celular).
-- **Não grava** os vídeos. É ao vivo.
+- **Não grava** vídeo. É ao vivo.
 - **Não avisa** quando alguém chega. Você olha quando quiser.
 - **iPhone não serve de câmera.** O PhoneCam é para Android.
 
 ## Segurança
 
 Use na **sua** rede Wi-Fi, com senha. O código de acesso viaja sem criptografia dentro da rede local.
-O vídeo entre aparelhos atuais é criptografado (WebRTC); no modo de aparelhos antigos, imagem e som
-**não são criptografados**. Não abra a porta 5159 no roteador para a internet.
+Com o PhoneCam vigiando e um app ou navegador atual assistindo, imagem e som vão criptografados
+(WebRTC). Com o Lite (de qualquer lado) ou num navegador antigo, **não são criptografados**. Não abra a porta 5159 no roteador para a internet.
 
 ## Perguntas rápidas
 
