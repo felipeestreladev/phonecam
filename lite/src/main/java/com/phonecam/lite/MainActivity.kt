@@ -2,7 +2,9 @@ package com.phonecam.lite
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -31,6 +33,9 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var screens: ViewFlipper
     private var watcher: Watcher? = null
+    /** Última foto recebida e de qual câmera ela é ("endereço/câmera"). */
+    private var picture: Bitmap? = null
+    private var watching = ""
     private var since = 0L
     private var shownPicture: ByteArray? = null
     private var found = emptyList<Found>()
@@ -73,6 +78,11 @@ class MainActivity : Activity() {
             val current = watcher ?: return@click
             current.muted = !current.muted
             view<Button>(R.id.mute).setText(if (current.muted) R.string.unmute else R.string.mute)
+        }
+        click(R.id.turn) {
+            if (watching.isEmpty()) return@click
+            Prefs.setView(this, watching, (Prefs.view(this, watching) + 90) % 360)
+            showPicture()
         }
         click(R.id.leave) { show(CLIENT) }
 
@@ -325,6 +335,9 @@ class MainActivity : Activity() {
     private fun watch(address: String, code: String) {
         val error = view<TextView>(R.id.connect_error)
         view<ImageView>(R.id.video).setImageDrawable(null)
+        picture = null
+        // Antes da primeira foto ainda não se sabe qual é a câmera.
+        watching = ""
         view<Button>(R.id.mute).setText(R.string.mute)
         since = System.currentTimeMillis()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -332,7 +345,11 @@ class MainActivity : Activity() {
         watcher = Watcher(
             address,
             code,
-            onPicture = { view<ImageView>(R.id.video).setImageBitmap(it) },
+            onPicture = { bitmap, camera ->
+                picture = bitmap
+                watching = "$address/$camera"
+                showPicture()
+            },
             onState = { connected ->
                 view<TextView>(R.id.link_state).setText(if (connected) R.string.empty else R.string.reconnecting)
             },
@@ -341,6 +358,18 @@ class MainActivity : Activity() {
                 error.text = it
             },
         )
+    }
+
+    private fun showPicture() {
+        val original = picture ?: return
+        val turn = Prefs.view(this, watching)
+        val turned = if (turn == 0) {
+            original
+        } else {
+            val matrix = Matrix().apply { postRotate(turn.toFloat()) }
+            Bitmap.createBitmap(original, 0, 0, original.width, original.height, matrix, false)
+        }
+        view<ImageView>(R.id.video).setImageBitmap(turned)
     }
 
     private companion object {

@@ -234,13 +234,21 @@
 
   .frame { grid-area: frame; position: relative; min-height: 0; overflow: hidden; isolation: isolate;
            border-radius: 24px; background: var(--white); box-shadow: var(--shadow); container-type: size; }
-  video, .frame canvas { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; object-fit: contain;
+  video, .frame canvas { position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; object-fit: contain;
           /* A caixa do vídeo tem a proporção da imagem, para o canto redondo valer nela e sobrar moldura. */
-          --ar: .5625; --gap: 12px;
+          --ar: .5625; --gap: 12px; --turn: 0deg;
           width: min(calc(100cqw - 2 * var(--gap)), calc((100cqh - 2 * var(--gap)) * var(--ar)));
           height: min(calc(100cqh - 2 * var(--gap)), calc((100cqw - 2 * var(--gap)) / var(--ar)));
-          border-radius: 16px; transition: opacity 400ms; }
-  video:fullscreen, .frame canvas:fullscreen { border-radius: 0; }
+          transform: translate(-50%, -50%) rotate(var(--turn));
+          border-radius: 16px;
+          transition: opacity 400ms, transform 400ms var(--ease), width 400ms var(--ease), height 400ms var(--ease); }
+  /* Deitado pelo botão Girar: a largura da caixa passa a ser a altura que se vê. */
+  .frame.sideways video, .frame.sideways canvas {
+          width: min(calc(100cqh - 2 * var(--gap)), calc((100cqw - 2 * var(--gap)) * var(--ar)));
+          height: min(calc(100cqw - 2 * var(--gap)), calc((100cqh - 2 * var(--gap)) / var(--ar))); }
+  /* Tela cheia é da moldura, não do vídeo: assim o giro continua valendo. */
+  .frame:fullscreen { border-radius: 0; }
+  .frame:fullscreen video, .frame:fullscreen canvas { --gap: 0px; border-radius: 0; }
   [data-state="connecting"] video, [data-state="lost"] video,
   [data-state="connecting"] .frame canvas, [data-state="lost"] .frame canvas { opacity: 0; }
 
@@ -326,24 +334,30 @@
     #watch { gap: 18px; padding-top: max(20px, env(safe-area-inset-top));
              padding-bottom: max(22px, env(safe-area-inset-bottom));
              padding-left: max(28px, calc((100% - 1240px) / 2)); padding-right: max(28px, calc((100% - 1240px) / 2)); }
-    .dock { justify-self: center; grid-auto-columns: minmax(0, max-content); gap: 8px; }
-    .ctl { flex-direction: row; gap: 12px; padding: 6px 20px 6px 6px; font-size: 15px; min-width: 150px;
-           justify-content: flex-start; }
+    .dock { justify-self: center; grid-auto-columns: minmax(96px, max-content); gap: 8px; }
     .toast { bottom: 20px; }
   }
-  @media (min-width: 700px) and (max-width: 759px) and (min-height: 521px) {
-    .ctl { min-width: 0; padding-right: 12px; }
+  /* com largura sobrando, ícone e nome ficam lado a lado */
+  @media (min-width: 920px) and (min-height: 521px) {
+    .ctl { flex-direction: row; gap: 12px; padding: 6px 20px 6px 6px; font-size: 15px; min-width: 150px;
+           justify-content: flex-start; }
+  }
+  /* celular estreito: cinco botões cabem, e o nome pode quebrar em duas linhas */
+  @media (max-width: 420px) {
+    .dock { gap: 2px; padding: 8px 6px; }
+    .ctl { font-size: 11px; white-space: normal; text-align: center; justify-content: flex-start; }
   }
 
   /* celular deitado: vídeo grande, controles na lateral */
   @media (orientation: landscape) and (max-height: 520px) {
-    #watch { gap: 12px 14px; grid-template-columns: minmax(0, 1fr) 172px; grid-template-rows: auto minmax(0, 1fr);
+    #watch { gap: 12px 14px; grid-template-columns: minmax(0, 1fr) 200px; grid-template-rows: auto minmax(0, 1fr);
              grid-template-areas: "frame top" "frame dock";
              padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
                       max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
     .top { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 10px; padding-top: 2px; }
-    .dock { align-self: end; grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 6px; }
-    .ctl { font-size: 12px; padding: 8px 0; }
+    .dock { align-self: end; display: flex; flex-wrap: wrap; padding: 6px; }
+    .ctl { flex: 1 1 30%; gap: 4px; font-size: 11px; padding: 6px 0; white-space: normal; text-align: center; }
+    .well { width: 40px; height: 40px; }
     .radar { --r: 84px; margin-bottom: 26px; }
   }
 
@@ -425,7 +439,7 @@
     </div>
   </header>
 
-  <div class="frame">
+  <div class="frame" id="frame">
     <video id="video" autoplay playsinline></video>
 
     <div class="overlay" aria-hidden="true">
@@ -464,6 +478,12 @@
         <svg class="icon off" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6.500 9H3v6h3.500L11 19z"/><path d="m16 9.500 5 5M21 9.500l-5 5"/></svg>
       </span>
       <span id="soundLabel">Silenciar</span>
+    </button>
+    <button type="button" class="ctl" id="turn" aria-label="Girar a imagem">
+      <span class="well">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.340-5.660"/><path d="M20 3.500V8h-4.500"/></svg>
+      </span>
+      <span>Girar</span>
     </button>
     <button type="button" class="ctl" id="photo">
       <span class="well">
@@ -606,6 +626,31 @@
   video.addEventListener('loadedmetadata', fitVideo);
   video.addEventListener('resize', fitVideo);
 
+  /* ---------- giro ---------- */
+
+  // Cada aparelho que assiste gira do seu jeito, e cada câmera (traseira, frontal) lembra o dela.
+  // O ângulo só cresce na tela, para o giro nunca voltar para trás.
+  let turn = 0, cameraName = '';
+  const quarter = angle => ((angle % 360) + 360) % 360;
+
+  function applyTurn() {
+    view.style.setProperty('--turn', `${turn}deg`);
+    $('frame').classList.toggle('sideways', quarter(turn) % 180 === 90);
+  }
+
+  function restoreTurn() {
+    let saved = 0;
+    try { saved = Number(localStorage.getItem(`turn:${cameraName}`)) || 0; } catch {}
+    turn += quarter(saved - turn + 180) - 180;
+    applyTurn();
+  }
+
+  $('turn').addEventListener('click', () => {
+    turn += 90;
+    try { localStorage.setItem(`turn:${cameraName}`, quarter(turn)); } catch {}
+    applyTurn();
+  });
+
   // state: connecting, lost, unstable ou live
   function status(text, state = 'connecting', headline = text, detail = '') {
     $('status').textContent = text;
@@ -628,6 +673,7 @@
   function setCamera(label) {
     const chip = $('chip'), text = $('camera'), old = text.textContent;
     if (label === old) return;
+    if (label) { cameraName = label; restoreTurn(); }
     const from = chip.offsetWidth;
     text.textContent = label;
     chip.hidden = !label;
@@ -925,6 +971,7 @@
     code = value;
     lost = false;
     sessionStorage.setItem('code', code);
+    restoreTurn();
     video.muted = false;
     muted = false;
     updateSoundButton();
@@ -961,17 +1008,23 @@
   $('leave').addEventListener('click', () => leave());
   $('full').addEventListener('click', () => {
     if (document.fullscreenElement) document.exitFullscreen();
-    else if (view.requestFullscreen) view.requestFullscreen();
+    else if ($('frame').requestFullscreen) $('frame').requestFullscreen();
     else if (view.webkitEnterFullscreen) view.webkitEnterFullscreen(); // iPhone
   });
   // O iPhone só amplia vídeo.
-  if (simple && !view.requestFullscreen) $('full').hidden = true;
+  if (simple && !$('frame').requestFullscreen) $('full').hidden = true;
   $('photo').addEventListener('click', () => {
     if (!(simple ? liveSince : video.videoWidth)) return toast('Ainda sem imagem');
     const canvas = document.createElement('canvas');
-    canvas.width = simple ? view.width : video.videoWidth;
-    canvas.height = simple ? view.height : video.videoHeight;
-    canvas.getContext('2d').drawImage(view, 0, 0);
+    // A foto sai girada como está na tela.
+    const width = simple ? view.width : video.videoWidth, height = simple ? view.height : video.videoHeight;
+    const sideways = quarter(turn) % 180 === 90;
+    canvas.width = sideways ? height : width;
+    canvas.height = sideways ? width : height;
+    const paint = canvas.getContext('2d');
+    paint.translate(canvas.width / 2, canvas.height / 2);
+    paint.rotate(quarter(turn) * Math.PI / 180);
+    paint.drawImage(view, -width / 2, -height / 2, width, height);
     const link = document.createElement('a');
     link.href = canvas.toDataURL('image/jpeg', 0.92);
     link.download = `phonecam-${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`;

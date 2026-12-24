@@ -30,8 +30,9 @@
   .tag.off i { background: #EF4444; }
   .frame { background: #fff; border-radius: 24px; padding: 12px; min-height: 200px;
            box-shadow: 0 8px 24px rgba(37, 99, 235, .14); }
-  .frame img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border-radius: 16px; }
-  .frame img.hide { display: none; }
+  .stage { position: relative; overflow: hidden; min-height: 176px; }
+  .stage img { position: absolute; left: 50%; top: 50%; border-radius: 16px; }
+  .stage img.hide { display: none; }
   .bar { margin-top: 14px; }
   .bar button { margin: 0 6px 8px; }
   .bar .out { background: #FEE2E2; color: #B91C1C; }
@@ -51,9 +52,10 @@
 </main>
 <main id="watch" class="hide">
   <div class="top"><span class="tag" id="tag"><i></i><span id="clock">00:00</span></span><b>PhoneCam</b></div>
-  <div class="frame"><img id="a" alt=""><img id="b" alt="" class="hide"></div>
+  <div class="frame"><div class="stage" id="stage"><img id="a" alt=""><img id="b" alt="" class="hide"></div></div>
   <div class="bar">
     <button id="sound" type="button">Ouvir</button>
+    <button id="turn" type="button">Girar</button>
     <button id="leave" type="button" class="out">Sair</button>
   </div>
 </main>
@@ -62,6 +64,25 @@
   var $ = function (id) { return document.getElementById(id); };
   var code = '', token = '', failures = 0, run = 0, since = 0;
   var shown = $('a'), hidden = $('b'), audio = null, context = null, reader = null;
+
+  var turn = 0;
+  try { turn = Number(localStorage.getItem('turn')) || 0; } catch (e) {}
+
+  // Navegador antigo não tem medidas de contêiner: a conta do tamanho é feita aqui, já com o giro.
+  function fit(picture) {
+    var width = picture.naturalWidth, height = picture.naturalHeight;
+    if (!width || !height) return;
+    var sideways = turn % 180 === 90, stage = $('stage');
+    var ratio = sideways ? height / width : width / height;
+    var across = Math.min(stage.clientWidth, window.innerHeight * 0.7 * ratio), down = across / ratio;
+    var w = sideways ? down : across, h = sideways ? across : down, style = picture.style;
+    stage.style.height = down + 'px';
+    style.width = w + 'px';
+    style.height = h + 'px';
+    style.marginLeft = -w / 2 + 'px';
+    style.marginTop = -h / 2 + 'px';
+    style.webkitTransform = style.transform = 'rotate(' + turn + 'deg)';
+  }
 
   function enter(value, quiet) {
     var request = new XMLHttpRequest();
@@ -108,6 +129,7 @@
       failures = 0;
       $('tag').className = 'tag';
       picture.className = '';
+      fit(picture);
       shown.className = 'hide';
       hidden = shown;
       shown = picture;
@@ -189,6 +211,12 @@
     enter(value);
   };
   $('sound').onclick = function () { if (audio || context) silence(); else listen(); };
+  $('turn').onclick = function () {
+    turn = (turn + 90) % 360;
+    try { localStorage.setItem('turn', turn); } catch (e) {}
+    fit(shown);
+  };
+  window.onresize = function () { fit(shown); };
   $('leave').onclick = function () { history.replaceState && history.replaceState(null, '', location.pathname); stop(''); };
 
   var fromLink = location.hash.slice(1);

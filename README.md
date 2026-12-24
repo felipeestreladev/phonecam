@@ -34,6 +34,7 @@ quando quiser saber, olha na tela: do outro celular, do notebook, do computador.
 | 📱 **Aproveita o que você já tem** | Funciona em Android **4.1 ou mais novo**. Não precisa comprar câmera. |
 | 🔊 **Imagem e som** | Ouça o interfone, o portão, o cachorro. |
 | 👨‍👩‍👧 **A casa toda assiste** | Várias telas ao mesmo tempo. |
+| 🔄 **Imagem do seu jeito** | Quem assiste gira o vídeo, em pé ou deitado, e o ajuste fica guardado naquele aparelho. |
 | 📋 **Várias câmeras salvas** | Dê um nome a cada uma, veja quais estão no ar e abra com um toque. |
 | 🌐 **Sem instalar em quem assiste** | Abriu o navegador, digitou o endereço e o código, está vendo. |
 | 🔒 **Só entra quem tem o código** | 6 números. Cinco erros seguidos bloqueiam o aparelho por 1 minuto. |

@@ -20,6 +20,10 @@ object Prefs {
     fun camera(context: Context) = of(context).getInt("camera", 0)
     fun setCamera(context: Context, value: Int) = of(context).edit().putInt("camera", value).apply()
 
+    /** Giro que este aparelho escolheu para assistir uma câmera (não mexe no que ela transmite). */
+    fun view(context: Context, camera: String) = of(context).getInt("view:$camera", 0)
+    fun setView(context: Context, camera: String, value: Int) = of(context).edit().putInt("view:$camera", value).apply()
+
     fun turn(context: Context) = of(context).getInt("turn", 0)
     fun setTurn(context: Context, value: Int) = of(context).edit().putInt("turn", value).apply()
 }

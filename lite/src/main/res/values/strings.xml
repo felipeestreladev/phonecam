@@ -27,6 +27,7 @@
     <string name="reconnecting">Reconectando…</string>
     <string name="mute">Silenciar</string>
     <string name="unmute">Ouvir</string>
+    <string name="turn">Girar</string>
     <string name="leave">Sair</string>
     <string name="saved_title">Minhas câmeras</string>
     <string name="edit">Editar</string>

@@ -18,7 +18,7 @@ import kotlin.concurrent.thread
 class Watcher(
     private val address: String,
     private val code: String,
-    private val onPicture: (Bitmap) -> Unit,
+    private val onPicture: (picture: Bitmap, camera: String) -> Unit,
     private val onState: (connected: Boolean) -> Unit,
     private val onRefused: (String) -> Unit,
 ) {
@@ -66,9 +66,10 @@ class Watcher(
                 }
                 val picture = connection.inputStream.use { BitmapFactory.decodeStream(it) }
                     ?: throw IOException("Foto inválida")
+                val camera = connection.getHeaderField("X-Camera").orEmpty()
                 post {
                     onState(true)
-                    onPicture(picture)
+                    onPicture(picture, camera)
                 }
                 Thread.sleep(60)
             } catch (_: IOException) {
