@@ -256,7 +256,7 @@ fun ClientScreen(onBack: () -> Unit) {
                         },
                     )
                 } }
-                if (!form && problem.isNotEmpty()) Problem(problem)
+                Problem(problem, visible = !form && problem.isNotEmpty())
             }
             AppButton(
                 if (adding) "Fechar" else "Adicionar câmera",
@@ -363,7 +363,7 @@ fun ClientScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(4.dp))
             Text("Código de acesso", style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
             CodeInput(code, onValueChange = { code = it; problem = "" }, onDone = { connect() })
-            if (problem.isNotEmpty()) Problem(problem)
+            Problem(problem)
         }
 
         AppButton(
@@ -377,14 +377,19 @@ fun ClientScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun Problem(message: String) {
-    Text(
-        message,
-        style = MaterialTheme.typography.labelMedium,
-        color = Brand.DangerText,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth(),
-    )
+private fun Problem(message: String, visible: Boolean = message.isNotEmpty()) {
+    // Guarda o último texto, para ele não sumir antes de o espaço fechar.
+    var shown by remember { mutableStateOf(message) }
+    if (message.isNotEmpty()) shown = message
+    Appear(visible, gap = 0.dp) {
+        Text(
+            shown,
+            style = MaterialTheme.typography.labelMedium,
+            color = Brand.DangerText,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 @Composable

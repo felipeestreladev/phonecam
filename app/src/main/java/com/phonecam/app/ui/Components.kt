@@ -2,6 +2,9 @@ package com.phonecam.app.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -324,6 +327,23 @@ fun LiveDot(live: Boolean, modifier: Modifier = Modifier) {
             drawCircle(color)
         },
     )
+}
+
+/**
+ * O que só existe às vezes abre espaço e esmaece, em vez de surgir de uma vez. O respiro [gap] vai
+ * junto na animação, então quem usa não deve pôr espaçamento próprio entre os blocos.
+ */
+@Composable
+fun Appear(visible: Boolean, gap: Dp = 12.dp, content: @Composable ColumnScope.() -> Unit) {
+    AnimatedVisibility(
+        visible,
+        enter = expandVertically(tween(Motion.SLOW), expandFrom = Alignment.Top) +
+            fadeIn(tween(Motion.SLOW, delayMillis = Motion.FAST)),
+        exit = shrinkVertically(tween(Motion.MEDIUM, delayMillis = Motion.FAST), shrinkTowards = Alignment.Top) +
+            fadeOut(tween(Motion.FAST)),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(top = gap), verticalArrangement = Arrangement.spacedBy(gap), content = content)
+    }
 }
 
 /** Troca de conteúdo de uma linha: o novo sobe no lugar do antigo. */

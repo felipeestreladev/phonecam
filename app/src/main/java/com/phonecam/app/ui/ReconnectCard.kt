@@ -67,7 +67,8 @@ fun ReconnectCard(modifier: Modifier = Modifier) {
         context.startActivity(Intent(action, Uri.fromParts("package", context.packageName, null)))
     }
 
-    AppCard(modifier) {
+    // Sem espaçamento no cartão: cada bloco que aparece leva o próprio respiro.
+    AppCard(modifier, spacing = 0.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Religar sozinho", style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
@@ -83,7 +84,7 @@ fun ReconnectCard(modifier: Modifier = Modifier) {
                 Reconnect.setEnabled(context, it)
             }
         }
-        if (enabled && !canOpen) {
+        Appear(enabled && !canOpen) {
             Text(
                 "Sem essa permissão o celular só avisa por notificação, e você precisa tocar.",
                 style = MaterialTheme.typography.bodySmall,
@@ -95,7 +96,7 @@ fun ReconnectCard(modifier: Modifier = Modifier) {
                 kind = ButtonKind.TONAL,
             )
         }
-        if (enabled && !battery) {
+        Appear(enabled && !battery) {
             AppButton(
                 "Liberar bateria",
                 onClick = { ask(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) },
