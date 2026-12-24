@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,6 +63,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -99,6 +101,10 @@ fun ClientScreen(onBack: () -> Unit) {
     var offline by remember { mutableStateOf(false) }
     var address by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    // Câmera salva que trocou de código: o endereço que ela tinha e o que foi para o formulário.
+    var changedFrom by rememberSaveable { mutableStateOf("") }
+    var changedTo by rememberSaveable { mutableStateOf("") }
     var saved by remember { mutableStateOf(SavedCameras.load(context)) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -144,7 +150,7 @@ fun ClientScreen(onBack: () -> Unit) {
     }
 
     /** Confere o código antes de abrir, e só então guarda a câmera. */
-    fun open(target: String, secret: String, previous: String, known: SavedCamera?) {
+    fun open(target: String, secret: String, previous: String, known: SavedCamera?, title: String = "") {
         if (opening != null) return
         focus.clearFocus()
         opening = previous
@@ -155,9 +161,11 @@ fun ClientScreen(onBack: () -> Unit) {
             when (result) {
                 CameraLink.Check.OK -> {
                     val device = found.firstOrNull { "${it.host}:${it.port}" == target }?.name ?: known?.device.orEmpty()
-                    keep(SavedCameras.remember(saved, SavedCamera("", target, secret, device), previous))
+                    keep(SavedCameras.remember(saved, SavedCamera(title, target, secret, device), previous))
                     adding = false
                     code = ""
+                    name = ""
+                    changedTo = ""
                     context.startActivity(
                         Intent(context, ViewerActivity::class.java)
                             .putExtra(ViewerActivity.EXTRA_URL, "http://$target/#$secret"),
@@ -168,6 +176,9 @@ fun ClientScreen(onBack: () -> Unit) {
                     if (known != null) {
                         adding = true
                         address = target
+                        name = known.name
+                        changedFrom = known.address
+                        changedTo = target
                         problem = "${known.name} trocou de código. Digite o novo."
                     } else {
                         problem = "Código errado."
@@ -184,7 +195,7 @@ fun ClientScreen(onBack: () -> Unit) {
     fun connect() {
         if (!ready) return
         val target = CameraLink.normalize(address)
-        open(target, code, target, null)
+        open(target, code, if (target == changedTo) changedFrom else target, null, name)
     }
     val form = saved.isEmpty() || adding
 
@@ -200,7 +211,7 @@ fun ClientScreen(onBack: () -> Unit) {
         if (saved.isNotEmpty()) {
             AppCard(Modifier.entrance(2)) {
                 Text("Minhas câmeras", style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
-                saved.forEach { camera ->
+                saved.forEach { camera -> key(camera.address) {
                     val current = where[camera.address]
                     SavedRow(
                         camera,
@@ -221,7 +232,7 @@ fun ClientScreen(onBack: () -> Unit) {
                             editing = null
                         },
                     )
-                }
+                } }
                 if (!form && problem.isNotEmpty()) Problem(problem)
             }
             AppButton(
@@ -229,6 +240,8 @@ fun ClientScreen(onBack: () -> Unit) {
                 onClick = {
                     adding = !adding
                     problem = ""
+                    name = ""
+                    changedTo = ""
                 },
                 modifier = Modifier.entrance(3),
                 kind = ButtonKind.TONAL,
@@ -301,6 +314,18 @@ fun ClientScreen(onBack: () -> Unit) {
         }
 
         AppCard(Modifier.entrance(3)) {
+            Text("Nome", style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
+            TextBox(
+                name,
+                { name = it.take(SavedCameras.NAME_MAX) },
+                AppIcons.Edit,
+                "Ex.: Portão",
+                description = "Nome da câmera",
+                action = ImeAction.Next,
+                capitalization = KeyboardCapitalization.Sentences,
+                onDone = { focus.moveFocus(FocusDirection.Down) },
+            )
+            Spacer(Modifier.height(4.dp))
             Text("Endereço", style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
             TextBox(
                 address,
@@ -405,6 +430,7 @@ internal fun TextBox(
     description: String = placeholder,
     keyboard: KeyboardType = KeyboardType.Text,
     action: ImeAction = ImeAction.Done,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
     onDone: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -419,7 +445,7 @@ internal fun TextBox(
         textStyle = style,
         cursorBrush = SolidColor(Brand.Blue600),
         interactionSource = source,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = action),
+        keyboardOptions = KeyboardOptions(capitalization = capitalization, keyboardType = keyboard, imeAction = action),
         keyboardActions = KeyboardActions(onNext = { onDone() }, onDone = { onDone() }),
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = description },
         decorationBox = { field ->

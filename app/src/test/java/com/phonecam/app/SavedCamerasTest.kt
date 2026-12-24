@@ -31,6 +31,21 @@ class SavedCamerasTest {
     }
 
     @Test
+    fun takesTheTypedNameAndLimitsItsSize() {
+        val long = "Portão da garagem lá dos fundos"
+        var list = SavedCameras.remember(emptyList(), door.copy(name = "  Sala "))
+        assertEquals("Sala", list.single().name)
+        // Cadastrar de novo a mesma câmera com outro nome troca o nome.
+        list = SavedCameras.remember(list, door.copy(name = long))
+        assertEquals("Portão da garagem lá dos", list.single().name)
+        // Repetido numa outra câmera: ganha número sem passar do limite.
+        list = SavedCameras.remember(list, SavedCamera(long, "192.168.0.11:5159", "999999"))
+        assertEquals("Portão da garagem lá 2", list[1].name)
+        assertEquals(true, list.all { it.name.length <= SavedCameras.NAME_MAX })
+        assertEquals(SavedCameras.NAME_MAX, SavedCameras.rename(list, door.address, "x".repeat(60))[0].name.length)
+    }
+
+    @Test
     fun followsACameraThatChangedAddress() {
         val moved = listOf(Found("Moto G", "192.168.0.55", 5159))
         fun locate(found: List<Found>, up: String) = SavedCameras.locate(door, listOf(door), { found }) { it == up }

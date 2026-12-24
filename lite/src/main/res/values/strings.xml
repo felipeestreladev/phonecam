@@ -19,6 +19,7 @@
     <string name="searching">Procurando…</string>
     <string name="nothing_found">Nenhuma encontrada. Digite o endereço.</string>
     <string name="search">Procurar de novo</string>
+    <string name="name_hint">Nome (ex.: Portão)</string>
     <string name="address_hint">192.168.0.10:5159</string>
     <string name="code_hint">código de 6 números</string>
     <string name="connect">Conectar</string>

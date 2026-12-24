@@ -75,6 +75,8 @@
                 <Button android:id="@+id/search" style="@style/Action" android:text="@string/search" />
             </LinearLayout>
             <LinearLayout style="@style/Card">
+                <EditText android:id="@+id/name_input" style="@style/Field" android:hint="@string/name_hint"
+                    android:inputType="textCapSentences" />
                 <EditText android:id="@+id/address" style="@style/Field" android:hint="@string/address_hint"
                     android:inputType="textUri" />
                 <EditText android:id="@+id/code_input" style="@style/Field" android:hint="@string/code_hint"

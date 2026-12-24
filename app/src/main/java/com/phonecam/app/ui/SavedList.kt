@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.phonecam.app.SavedCamera
+import com.phonecam.app.SavedCameras
 
 /** Uma câmera salva: toque abre; o lápis deixa renomear ou remover. */
 @Composable
@@ -105,7 +107,14 @@ fun SavedRow(
                 Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TextBox(name, { name = it.take(40) }, AppIcons.Edit, "Nome da câmera", onDone = { onRename(name) })
+                TextBox(
+                    name,
+                    { name = it.take(SavedCameras.NAME_MAX) },
+                    AppIcons.Edit,
+                    "Nome da câmera",
+                    capitalization = KeyboardCapitalization.Sentences,
+                    onDone = { onRename(name) },
+                )
                 Text(camera.address, style = MaterialTheme.typography.bodySmall, color = Brand.Slate)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     AppButton(

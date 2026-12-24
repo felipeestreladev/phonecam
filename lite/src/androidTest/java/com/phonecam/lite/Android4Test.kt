@@ -97,6 +97,7 @@ class Android4Test : InstrumentationTestCase() {
         Thread.sleep(2_500)
         picture("search")
         ui {
+            activity.findViewById<EditText>(R.id.name_input).setText("Portão da garagem lá dos fundos")
             activity.findViewById<EditText>(R.id.address).setText(address)
             activity.findViewById<EditText>(R.id.code_input).setText(code)
         }
@@ -112,6 +113,7 @@ class Android4Test : InstrumentationTestCase() {
         // A câmera ficou salva e abre com um toque, sem digitar nada.
         val saved = SavedCameras.load(context)
         assertEquals(listOf(address to code), saved.map { it.address to it.code })
+        assertEquals("o nome digitado, cortado no limite", "Portão da garagem lá dos", saved[0].name)
         ui { activity.findViewById<EditText>(R.id.code_input).setText("") }
         val list = activity.findViewById<LinearLayout>(R.id.saved)
         waitFor("a câmera salva aparecer no ar") {

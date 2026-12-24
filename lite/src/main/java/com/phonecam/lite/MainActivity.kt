@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputFilter
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -37,11 +38,15 @@ class MainActivity : Activity() {
     private val where = HashMap<String, String>()
     private var checking = false
     private var checkedAt = 0L
+    // Câmera salva que trocou de código: o endereço que ela tinha e o que foi para o formulário.
+    private var changedFrom = ""
+    private var changedTo = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.main)
         screens = view(R.id.screens)
+        limitName(view(R.id.name_input))
 
         click(R.id.use_camera) {
             LiteService.start(this)
@@ -117,6 +122,10 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun limitName(field: EditText) {
+        field.filters = arrayOf<InputFilter>(InputFilter.LengthFilter(SavedCameras.NAME_MAX))
+    }
+
     private fun showSaved() {
         val list = view<LinearLayout>(R.id.saved)
         val cameras = SavedCameras.load(this)
@@ -151,8 +160,9 @@ class MainActivity : Activity() {
 
     private fun edit(camera: SavedCamera) {
         val name = EditText(this).apply {
-            setText(camera.name)
             setSingleLine()
+            limitName(this)
+            setText(camera.name)
         }
         fun change(list: List<SavedCamera>) {
             SavedCameras.save(this, list)
@@ -262,11 +272,12 @@ class MainActivity : Activity() {
             view<TextView>(R.id.connect_error).setText(R.string.fill_fields)
             return
         }
-        open(address, code, address, null)
+        val name = view<EditText>(R.id.name_input).text.toString()
+        open(address, code, if (address == changedTo) changedFrom else address, null, name)
     }
 
     /** Confere o código antes de assistir, e só então guarda a câmera. */
-    private fun open(address: String, code: String, previous: String, known: SavedCamera?) {
+    private fun open(address: String, code: String, previous: String, known: SavedCamera?, name: String = "") {
         val button = view<Button>(R.id.connect)
         if (!button.isEnabled) return
         val error = view<TextView>(R.id.connect_error)
@@ -284,11 +295,17 @@ class MainActivity : Activity() {
                     CameraLink.Check.OK -> {
                         val device = found.firstOrNull { "${it.host}:${it.port}" == address }?.name
                             ?: known?.device.orEmpty()
-                        val camera = SavedCamera("", address, code, device)
+                        val camera = SavedCamera(name, address, code, device)
                         SavedCameras.save(this, SavedCameras.remember(SavedCameras.load(this), camera, previous))
+                        view<EditText>(R.id.name_input).setText("")
+                        view<EditText>(R.id.code_input).setText("")
+                        changedTo = ""
                         watch(address, code)
                     }
                     CameraLink.Check.WRONG -> if (known != null) {
+                        changedFrom = known.address
+                        changedTo = address
+                        view<EditText>(R.id.name_input).setText(known.name)
                         view<EditText>(R.id.address).setText(address)
                         view<EditText>(R.id.code_input).apply {
                             setText("")

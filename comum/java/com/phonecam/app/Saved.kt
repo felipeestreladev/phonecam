@@ -13,6 +13,11 @@ data class SavedCamera(val name: String, val address: String, val code: String, 
 
 /** A lista de câmeras salvas neste aparelho. */
 object SavedCameras {
+    /** Cabe numa linha da lista. */
+    const val NAME_MAX = 24
+
+    private fun fit(name: String) = name.trim().take(NAME_MAX).trim()
+
     private val breaks = Regex("[\t\r\n]")
 
     fun load(context: Context): List<SavedCamera> =
@@ -39,13 +44,20 @@ object SavedCameras {
             ?: list.firstOrNull { it.address == camera.address }
             ?: list.firstOrNull { camera.device.isNotEmpty() && it.device == camera.device && it.code == camera.code }
         if (old == null) {
-            val base = camera.name.ifBlank { camera.device.ifBlank { "Câmera" } }
+            val base = fit(camera.name).ifEmpty { fit(camera.device) }.ifEmpty { "Câmera" }
             val name = generateSequence(1) { it + 1 }
-                .map { if (it == 1) base else "$base $it" }
+                // O número do repetido também tem que caber no limite.
+                .map { if (it == 1) base else "${base.take(NAME_MAX - 3).trim()} $it" }
                 .first { candidate -> list.none { it.name == candidate } }
             return list + camera.copy(name = name)
         }
-        val updated = old.copy(address = camera.address, code = camera.code, device = camera.device.ifBlank { old.device })
+        // Nome em branco mantém o que ela já tinha.
+        val updated = old.copy(
+            name = fit(camera.name).ifEmpty { old.name },
+            address = camera.address,
+            code = camera.code,
+            device = camera.device.ifBlank { old.device },
+        )
         return list.mapNotNull {
             when {
                 it === old -> updated
@@ -56,7 +68,7 @@ object SavedCameras {
     }
 
     fun rename(list: List<SavedCamera>, address: String, name: String): List<SavedCamera> =
-        list.map { if (it.address == address && name.isNotBlank()) it.copy(name = name.trim()) else it }
+        list.map { if (it.address == address && name.isNotBlank()) it.copy(name = fit(name)) else it }
 
     fun remove(list: List<SavedCamera>, address: String): List<SavedCamera> = list.filterNot { it.address == address }
 
