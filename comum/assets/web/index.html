@@ -234,14 +234,15 @@
 
   .frame { grid-area: frame; position: relative; min-height: 0; overflow: hidden; isolation: isolate;
            border-radius: 24px; background: var(--white); box-shadow: var(--shadow); container-type: size; }
-  video { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; object-fit: contain;
+  video, .frame canvas { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; object-fit: contain;
           /* A caixa do vídeo tem a proporção da imagem, para o canto redondo valer nela e sobrar moldura. */
           --ar: .5625; --gap: 12px;
           width: min(calc(100cqw - 2 * var(--gap)), calc((100cqh - 2 * var(--gap)) * var(--ar)));
           height: min(calc(100cqh - 2 * var(--gap)), calc((100cqw - 2 * var(--gap)) / var(--ar)));
           border-radius: 16px; transition: opacity 400ms; }
-  video:fullscreen { border-radius: 0; }
-  [data-state="connecting"] video, [data-state="lost"] video { opacity: 0; }
+  video:fullscreen, .frame canvas:fullscreen { border-radius: 0; }
+  [data-state="connecting"] video, [data-state="lost"] video,
+  [data-state="connecting"] .frame canvas, [data-state="lost"] .frame canvas { opacity: 0; }
 
   .badge { display: flex; align-items: center; margin-right: auto;
            transition: opacity 250ms, transform 250ms var(--ease), visibility 250ms; }
@@ -494,6 +495,13 @@
   let code = '', socket, peer, pingTimer, retryTimer, lastPong = 0;
   let lost = false, liveSince = 0, clockTimer, toastTimer;
 
+  // O PhoneCam Lite não tem WebRTC. Ele marca a página, e a mesma tela passa a receber
+  // uma foto atrás da outra e um som sem fim.
+  const simple = document.documentElement.dataset.transport === 'simples';
+  const view = simple ? document.createElement('canvas') : video;
+  if (simple) video.replaceWith(view);
+  let muted = false, token = '', run = 0, audio, soundRequest;
+
   // Reinicia uma animação CSS presa a uma classe.
   function replay(element, name) {
     element.classList.remove(name);
@@ -592,7 +600,8 @@
 
   // A proporção muda ao trocar de câmera ou girar o celular.
   function fitVideo() {
-    if (video.videoWidth && video.videoHeight) video.style.setProperty('--ar', video.videoWidth / video.videoHeight);
+    const width = simple ? view.width : video.videoWidth, height = simple ? view.height : video.videoHeight;
+    if (width && height) view.style.setProperty('--ar', width / height);
   }
   video.addEventListener('loadedmetadata', fitVideo);
   video.addEventListener('resize', fitVideo);
@@ -647,8 +656,9 @@
   }
 
   function updateSoundButton() {
-    $('soundLabel').textContent = video.muted ? 'Ativar som' : 'Silenciar';
-    $('sound').classList.toggle('primary', video.muted);
+    const off = simple ? muted : video.muted;
+    $('soundLabel').textContent = off ? 'Ativar som' : 'Silenciar';
+    $('sound').classList.toggle('primary', off);
   }
 
   // O navegador pode recusar tocar com som sem um toque na página; aí começa mudo.
@@ -667,6 +677,8 @@
     clearTimeout(retryTimer);
     clearInterval(clockTimer);
     liveSince = 0;
+    run++;
+    stopSound();
     if (socket) { socket.onclose = socket.onmessage = null; socket.close(); socket = null; }
     if (peer) { peer.close(); peer = null; }
     video.srcObject = null;
@@ -720,6 +732,8 @@
     $('watch').hidden = false;
     if (lost) status('Reconectando…', 'lost', 'Reconectando…', 'Conexão perdida. Tentando de novo.');
     else status('Conectando…', 'connecting', 'Conectando…', 'Procurando o celular-câmera.');
+
+    if (simple) return watchSimple(run);
 
     socket = new WebSocket(`ws://${location.host}/ws`);
     const send = message => socket && socket.readyState === 1 && socket.send(JSON.stringify(message));
@@ -775,12 +789,146 @@
     }
   }
 
+  /* ---------- sem WebRTC (PhoneCam Lite) ---------- */
+
+  const sleep = ms => new Promise(done => setTimeout(done, ms));
+
+  // Desiste do pedido que demorar: uma rede que caiu não avisa sozinha.
+  async function get(address, read) {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 6000);
+    try {
+      const response = await fetch(address, { cache: 'no-store', signal: abort.signal });
+      if (response.status === 403) return { gone: true };
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return { body: await read(response), camera: response.headers.get('X-Camera') };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function decode(blob) {
+    return new Promise((done, fail) => {
+      const image = new Image(), address = URL.createObjectURL(blob);
+      image.onload = () => { URL.revokeObjectURL(address); done(image); };
+      image.onerror = () => { URL.revokeObjectURL(address); fail(new Error('foto inválida')); };
+      image.src = address;
+    });
+  }
+
+  async function watchSimple(mine) {
+    try {
+      const { body } = await get(`/entrar?c=${code}`, response => response.json());
+      if (mine !== run) return;
+      if (!body.k) return leave(body.erro);
+      token = body.k;
+    } catch (error) {
+      if (mine === run) retry();
+      return;
+    }
+    reloadIfUpdated();
+    startSound();
+
+    let failures = 0;
+    while (mine === run) {
+      try {
+        const photo = await get(`/foto.jpg?k=${token}&t=${Date.now()}`, response => response.blob().then(decode));
+        if (mine !== run) return;
+        if (photo.gone) return retry(); // código novo ou vigia reiniciada: entra de novo
+        const image = photo.body;
+        if (view.width !== image.width || view.height !== image.height) {
+          view.width = image.width;
+          view.height = image.height;
+          fitVideo();
+        }
+        view.getContext('2d').drawImage(image, 0, 0);
+        setCamera(photo.camera || '');
+        failures = 0;
+        if ($('watch').dataset.state !== 'live') goLive();
+        await sleep(40);
+      } catch (error) {
+        if (mine !== run) return;
+        if (++failures >= 5) return retry();
+        if (failures >= 2) {
+          status('Sinal instável…', 'unstable', 'Sinal instável…', 'Se demorar, chegue mais perto do Wi-Fi.');
+        }
+        await sleep(1000);
+      }
+    }
+  }
+
+  // Precisa ser chamado num toque para o navegador deixar tocar.
+  function wakeAudio() {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!simple || muted || !Context) return;
+    audio = audio || new Context();
+    audio.resume().catch(() => {});
+  }
+
+  function stopSound() {
+    soundRequest?.abort();
+    soundRequest = null;
+  }
+
+  // Com o som desligado nada é pedido, e o microfone do celular-câmera para.
+  async function startSound() {
+    stopSound();
+    if (!simple || muted) return;
+    wakeAudio();
+    const request = soundRequest = new AbortController();
+    await sleep(300);
+    if (request.signal.aborted) return;
+    if (audio?.state !== 'running') {
+      muted = true;
+      updateSoundButton();
+      return;
+    }
+    while (!request.signal.aborted) {
+      await playStream(request.signal).catch(() => {});
+      await sleep(2000);
+    }
+  }
+
+  // WAV sem fim: 16 kHz, mono, 16 bits, tocado pedaço a pedaço.
+  async function playStream(signal) {
+    const response = await fetch(`/som.wav?k=${token}`, { cache: 'no-store', signal });
+    if (!response.ok) return;
+    const reader = response.body.getReader();
+    let header = 44, rest = new Uint8Array(0), when = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      let bytes = new Uint8Array(rest.length + value.length);
+      bytes.set(rest);
+      bytes.set(value, rest.length);
+      const cut = Math.min(header, bytes.length);
+      bytes = bytes.subarray(cut);
+      header -= cut;
+      const count = bytes.length >> 1;
+      rest = bytes.slice(count * 2);
+      if (!count) continue;
+      const sound = audio.createBuffer(1, count, 16000), channel = sound.getChannelData(0);
+      const samples = new DataView(bytes.buffer, bytes.byteOffset, count * 2);
+      for (let i = 0; i < count; i++) channel[i] = samples.getInt16(i * 2, true) / 32768;
+      when = Math.max(when, audio.currentTime + 0.08);
+      // Se atrasou, joga o pedaço fora em vez de acumular atraso.
+      if (when - audio.currentTime > 0.8) continue;
+      const node = audio.createBufferSource();
+      node.buffer = sound;
+      node.connect(audio.destination);
+      node.start(when);
+      when += sound.duration;
+    }
+  }
+
   function start(value) {
     code = value;
     lost = false;
     sessionStorage.setItem('code', code);
     video.muted = false;
+    muted = false;
     updateSoundButton();
+    wakeAudio();
     connect();
   }
 
@@ -800,6 +948,12 @@
     if (['connecting', 'lost'].includes($('watch').dataset.state)) goLive();
   });
   $('sound').addEventListener('click', () => {
+    if (simple) {
+      muted = !muted;
+      updateSoundButton();
+      startSound();
+      return;
+    }
     video.muted = !video.muted;
     updateSoundButton();
     video.play().catch(() => {});
@@ -807,15 +961,17 @@
   $('leave').addEventListener('click', () => leave());
   $('full').addEventListener('click', () => {
     if (document.fullscreenElement) document.exitFullscreen();
-    else if (video.requestFullscreen) video.requestFullscreen();
-    else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen(); // iPhone
+    else if (view.requestFullscreen) view.requestFullscreen();
+    else if (view.webkitEnterFullscreen) view.webkitEnterFullscreen(); // iPhone
   });
+  // O iPhone só amplia vídeo.
+  if (simple && !view.requestFullscreen) $('full').hidden = true;
   $('photo').addEventListener('click', () => {
-    if (!video.videoWidth) return toast('Ainda sem imagem');
+    if (!(simple ? liveSince : video.videoWidth)) return toast('Ainda sem imagem');
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext('2d').drawImage(video, 0, 0);
+    canvas.width = simple ? view.width : video.videoWidth;
+    canvas.height = simple ? view.height : video.videoHeight;
+    canvas.getContext('2d').drawImage(view, 0, 0);
     const link = document.createElement('a');
     link.href = canvas.toDataURL('image/jpeg', 0.92);
     link.download = `phonecam-${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`;

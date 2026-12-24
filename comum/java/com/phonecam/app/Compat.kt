@@ -162,6 +162,9 @@ class Compat(
 ) {
     private val tokens = LinkedHashSet<String>()
 
+    /** Qual câmera está filmando, para a tela de quem assiste. */
+    var camera: () -> String? = { null }
+
     /** Desconecta todo mundo (código novo ou vigia desligada). */
     fun revoke() {
         synchronized(tokens) { tokens.clear() }
@@ -178,7 +181,11 @@ class Compat(
             "/foto.jpg" -> withToken(session) { token ->
                 frames.touch(token)
                 val picture = frames.latest()
-                if (picture == null) text(Response.Status.INTERNAL_ERROR, "sem imagem") else bytes("image/jpeg", picture)
+                if (picture == null) {
+                    text(Response.Status.INTERNAL_ERROR, "sem imagem")
+                } else {
+                    bytes("image/jpeg", picture).apply { camera()?.let { addHeader("X-Camera", it) } }
+                }
             }
             "/som.wav" -> withToken(session) {
                 NanoHTTPD.newChunkedResponse(Response.Status.OK, "audio/wav", audio.open()).noCache()

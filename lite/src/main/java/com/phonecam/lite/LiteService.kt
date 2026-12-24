@@ -25,11 +25,15 @@ import java.net.DatagramSocket
 /** A vigia: câmera, microfone e servidor, mesmo com a tela apagada. */
 class LiteService : Service() {
 
-    private class Web(port: Int, private val compat: Compat) : NanoHTTPD(port) {
+    private class Web(port: Int, private val compat: Compat, private val page: () -> ByteArray) : NanoHTTPD(port) {
         override fun serve(session: IHTTPSession): Response {
-            // A raiz é a própria página para aparelhos antigos.
-            if (session.uri == "/") return newFixedLengthResponse(Response.Status.REDIRECT, MIME_PLAINTEXT, "")
-                .apply { addHeader("Location", "/antigo") }
+            // A mesma página do PhoneCam; navegador antigo é mandado por ela para /antigo.
+            if (session.uri == "/" || session.uri == "/index.html") {
+                val body = page()
+                return newFixedLengthResponse(
+                    Response.Status.OK, "text/html; charset=utf-8", body.inputStream(), body.size.toLong(),
+                ).apply { addHeader("Cache-Control", "no-store") }
+            }
             return compat.handle(session)
                 ?: newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "404")
         }
@@ -78,6 +82,7 @@ class LiteService : Service() {
         code = Prefs.code(this)
         val access = AccessGuard(code).also { guard = it }
         val old = Compat(access, frames, audio) { assets.open("web/antigo.html").use { it.readBytes() } }
+        old.camera = { camera?.label }
         compat = old
         web = listen(old)
         if (web == null) {
@@ -103,7 +108,7 @@ class LiteService : Service() {
 
     private fun listen(compat: Compat): Web? {
         for (candidate in 5159..5168) {
-            val server = Web(candidate, compat)
+            val server = Web(candidate, compat, ::page)
             try {
                 server.start(15_000, false)
                 port = candidate
@@ -114,6 +119,11 @@ class LiteService : Service() {
         }
         return null
     }
+
+    /** A página avisa a si mesma que aqui não há WebRTC. */
+    private fun page(): ByteArray = assets.open("web/index.html").use { String(it.readBytes(), Charsets.UTF_8) }
+        .replaceFirst("<html ", "<html data-transport=\"simples\" ")
+        .toByteArray(Charsets.UTF_8)
 
     fun nextCamera() {
         val cam = camera ?: return

@@ -112,7 +112,7 @@ não foi testado.
 |---|---|
 | `app/` | App principal: Kotlin, Jetpack Compose e WebRTC (Android 8+) |
 | `lite/` | App leve para Android 4.1 a 7.1: Views, Camera1 e AudioRecord |
-| `comum/` | Código dividido entre os dois: código de acesso, busca na rede e protocolo simples |
+| `comum/` | Código dividido entre os dois: código de acesso, busca na rede, protocolo simples e a página do navegador |
 | `DESIGN.md` | Identidade visual |
 
 Precisa de JDK 21 e do Android SDK 36.

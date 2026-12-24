@@ -48,13 +48,15 @@ class Android4Test : InstrumentationTestCase() {
         val server = startedServer()
         val base = "http://127.0.0.1:${server.port}"
 
-        assertTrue("a página antiga abre na raiz", text("$base/").contains("<title>PhoneCam</title>"))
+        assertTrue("a raiz é a página nova, no modo simples", text("$base/").contains("data-transport=\"simples\""))
+        assertTrue("a antiga continua", text("$base/antigo").contains("<title>PhoneCam</title>"))
         assertEquals(403, status("$base/foto.jpg?k=nada"))
         val wrong = if (server.code == "000000") "111111" else "000000"
         assertEquals("Código errado.", JSONObject(text("$base/entrar?c=$wrong")).getString("erro"))
         val token = JSONObject(text("$base/entrar?c=${server.code}")).getString("k")
 
         val first = photo("$base/foto.jpg?k=$token")
+        assertNotNull("diz qual é a câmera", open("$base/foto.jpg?k=$token").getHeaderField("X-Camera"))
         assertTrue("foto com tamanho", first.width > 100 && first.height > 100)
         assertEquals(1, server.frames.viewers)
 

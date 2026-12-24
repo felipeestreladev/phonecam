@@ -23,6 +23,11 @@ class Cam(private val frames: FrameHub, private val onError: (String?) -> Unit) 
     var id = 0
         private set
 
+    /** "Traseira" ou "Frontal". */
+    @Volatile
+    var label = "Traseira"
+        private set
+
     /** Giro extra escolhido no botão, somado ao do sensor. */
     @Volatile
     var turn = 0
@@ -57,6 +62,7 @@ class Cam(private val frames: FrameHub, private val onError: (String?) -> Unit) 
         try {
             val info = Camera.CameraInfo().also { Camera.getCameraInfo(id, it) }
             val opened = Camera.open(id)
+            label = if (info.facing == Camera.CameraInfo.CAMERA_FACING_FRONT) "Frontal" else "Traseira"
             camera = opened
             val parameters = opened.parameters
             val size = parameters.supportedPreviewSizes.minByOrNull { abs(it.width * it.height - 640 * 480) }!!
