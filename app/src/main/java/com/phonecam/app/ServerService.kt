@@ -113,6 +113,11 @@ class ServerService : Service() {
         streamer?.selectCamera(camera)
     }
 
+    /** Gira 90° o que a câmera transmite. */
+    fun rotate() {
+        streamer?.rotate()
+    }
+
     /** Troca o código e derruba quem estava conectado com o antigo. */
     fun renewCode() {
         val code = AccessGuard.newCode()

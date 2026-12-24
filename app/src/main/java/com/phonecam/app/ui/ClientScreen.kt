@@ -155,6 +155,9 @@ fun ClientScreen(onBack: () -> Unit) {
         }
     }
 
+    // O vídeo grava o giro na câmera salva: relê na volta para não sobrescrever com a lista antiga.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { saved = SavedCameras.load(context) }
+
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (!launched) return@LifecycleEventEffect
         launched = false

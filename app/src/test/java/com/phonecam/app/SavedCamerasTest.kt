@@ -58,6 +58,20 @@ class SavedCamerasTest {
     }
 
     @Test
+    fun keepsTheTurnOfEachLensWhereverTheCameraGoes() {
+        var list = SavedCameras.setTurn(listOf(door), door.address, "Traseira", 90)
+        list = SavedCameras.setTurn(list, door.address, "Frontal", 270)
+        list = SavedCameras.decode(SavedCameras.encode(list))
+        // Mudou o número na rede e o código: o giro vai junto.
+        list = SavedCameras.remember(list, SavedCamera("", "192.168.0.99:5159", "222222", "Moto G"), door.address)
+        assertEquals(90, SavedCameras.turn(list, "192.168.0.99:5159", "Traseira"))
+        assertEquals(270, SavedCameras.turn(list, "192.168.0.99:5159", "Frontal"))
+        assertNull(SavedCameras.turn(list, door.address, "Traseira"))
+        // Lista gravada pela versão anterior continua abrindo.
+        assertEquals(listOf(door), SavedCameras.decode("Portão\t192.168.0.10:5159\t111111\tMoto G"))
+    }
+
+    @Test
     fun completesTheTypedAddress() {
         assertEquals("192.168.0.10:5159", CameraLink.normalize(" http://192.168.0.10/ "))
         assertEquals("192.168.0.10:5160", CameraLink.normalize("192.168.0.10:5160"))

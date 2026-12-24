@@ -629,6 +629,7 @@
   /* ---------- giro ---------- */
 
   // Cada aparelho que assiste gira do seu jeito, e cada câmera (traseira, frontal) lembra o dela.
+  // No navegador fica no localStorage; no app, também junto da câmera salva, que acompanha a troca de IP.
   // O ângulo só cresce na tela, para o giro nunca voltar para trás.
   let turn = 0, cameraName = '';
   const quarter = angle => ((angle % 360) + 360) % 360;
@@ -639,8 +640,11 @@
   }
 
   function restoreTurn() {
-    let saved = 0;
-    try { saved = Number(localStorage.getItem(`turn:${cameraName}`)) || 0; } catch {}
+    let saved = window.PhoneCamApp?.turn ? PhoneCamApp.turn(cameraName) : -1;
+    if (saved < 0) {
+      saved = 0;
+      try { saved = Number(localStorage.getItem(`turn:${cameraName}`)) || 0; } catch {}
+    }
     turn += quarter(saved - turn + 180) - 180;
     applyTurn();
   }
@@ -648,6 +652,7 @@
   $('turn').addEventListener('click', () => {
     turn += 90;
     try { localStorage.setItem(`turn:${cameraName}`, quarter(turn)); } catch {}
+    window.PhoneCamApp?.setTurn?.(cameraName, quarter(turn));
     applyTurn();
   });
 

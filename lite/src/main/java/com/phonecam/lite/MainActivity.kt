@@ -33,9 +33,10 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var screens: ViewFlipper
     private var watcher: Watcher? = null
-    /** Última foto recebida e de qual câmera ela é ("endereço/câmera"). */
+    /** A câmera que está sendo assistida, a última foto dela e de qual lente veio. */
     private var picture: Bitmap? = null
-    private var watching = ""
+    private var watched: SavedCamera? = null
+    private var lens = ""
     private var since = 0L
     private var shownPicture: ByteArray? = null
     private var found = emptyList<Found>()
@@ -80,8 +81,12 @@ class MainActivity : Activity() {
             view<Button>(R.id.mute).setText(if (current.muted) R.string.unmute else R.string.mute)
         }
         click(R.id.turn) {
-            if (watching.isEmpty()) return@click
-            Prefs.setView(this, watching, (Prefs.view(this, watching) + 90) % 360)
+            val camera = watched ?: return@click
+            // Antes da primeira foto ainda não se sabe qual é a lente.
+            if (picture == null) return@click
+            val degrees = ((camera.turn(lens) ?: 0) + 90) % 360
+            watched = camera.withTurn(lens, degrees)
+            SavedCameras.save(this, SavedCameras.setTurn(SavedCameras.load(this), camera.address, lens, degrees))
             showPicture()
         }
         click(R.id.leave) { show(CLIENT) }
@@ -336,8 +341,7 @@ class MainActivity : Activity() {
         val error = view<TextView>(R.id.connect_error)
         view<ImageView>(R.id.video).setImageDrawable(null)
         picture = null
-        // Antes da primeira foto ainda não se sabe qual é a câmera.
-        watching = ""
+        watched = SavedCameras.load(this).firstOrNull { it.address == address }
         view<Button>(R.id.mute).setText(R.string.mute)
         since = System.currentTimeMillis()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -345,9 +349,9 @@ class MainActivity : Activity() {
         watcher = Watcher(
             address,
             code,
-            onPicture = { bitmap, camera ->
+            onPicture = { bitmap, from ->
                 picture = bitmap
-                watching = "$address/$camera"
+                lens = from
                 showPicture()
             },
             onState = { connected ->
@@ -362,7 +366,7 @@ class MainActivity : Activity() {
 
     private fun showPicture() {
         val original = picture ?: return
-        val turn = Prefs.view(this, watching)
+        val turn = watched?.turn(lens) ?: 0
         val turned = if (turn == 0) {
             original
         } else {

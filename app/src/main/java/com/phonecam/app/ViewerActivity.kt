@@ -2,6 +2,7 @@ package com.phonecam.app
 
 import android.annotation.SuppressLint
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
@@ -26,6 +27,7 @@ import com.phonecam.app.ui.ViewerScreen
 class ViewerActivity : ComponentActivity() {
 
     private lateinit var web: WebView
+    private var address = ""
     private var loading by mutableStateOf(true)
     private var failed by mutableStateOf(false)
 
@@ -36,6 +38,8 @@ class ViewerActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val url = intent.getStringExtra(EXTRA_URL) ?: return finish()
+        // O endereço com que a câmera está salva, para achar o giro dela.
+        address = Uri.parse(url).encodedAuthority.orEmpty()
         web = WebView(this).apply {
             setBackgroundColor(Brand.Mist.toArgb())
             settings.javaScriptEnabled = true
@@ -84,6 +88,17 @@ class ViewerActivity : ComponentActivity() {
                 Toast.makeText(this@ViewerActivity, message, Toast.LENGTH_LONG).show()
             }
             finish()
+        }
+
+        /** Graus salvos nesta câmera para a lente, ou -1 se ainda não foi girada. */
+        @JavascriptInterface
+        fun turn(lens: String): Int =
+            SavedCameras.turn(SavedCameras.load(this@ViewerActivity), address, lens) ?: -1
+
+        @JavascriptInterface
+        fun setTurn(lens: String, degrees: Int) {
+            val list = SavedCameras.load(this@ViewerActivity)
+            SavedCameras.save(this@ViewerActivity, SavedCameras.setTurn(list, address, lens, degrees))
         }
     }
 

@@ -1,5 +1,6 @@
 package com.phonecam.app
 
+import android.app.Activity
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.test.InstrumentationTestCase
@@ -65,6 +66,82 @@ class ServerTest : InstrumentationTestCase() {
         }
     }
 
+    fun testTurnsAtTheCameraAndAtTheViewer() {
+        val home = instrumentation.startActivitySync(
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        ServerService.start(context)
+        waitFor("a vigia ligar") { ServerService.state.value.running }
+        val state = ServerService.state.value
+        val lens = state.camera!!.label
+        val address = "127.0.0.1:${WebServer.DEFAULT_PORT}"
+        val before = SavedCameras.load(context)
+        SavedCameras.save(context, listOf(SavedCamera("Teste", address, state.code)))
+        var turns = 0
+        fun rotate() {
+            ServerService.instance!!.rotate()
+            turns++
+        }
+        try {
+            // No celular-câmera: a foto dos aparelhos antigos sai girada.
+            val token = JSONObject(text("http://$address/entrar?c=${state.code}")).getString("k")
+            // Null enquanto a câmera ainda não entregou uma foto recente (emulador lento).
+            fun wide(): Boolean? = runCatching {
+                open("http://$address/foto.jpg?k=$token").inputStream
+                    .use { BitmapFactory.decodeStream(it)!! }
+                    .let { it.width > it.height }
+            }.getOrNull()
+            var first: Boolean? = null
+            waitFor("a primeira foto") { wide().also { first = it } != null }
+            val wideBefore = first!!
+            rotate()
+            waitFor("a foto girar") { wide() == !wideBefore }
+
+            // E o vídeo por WebRTC também.
+            var viewer = watch(address, state.code)
+            var web = find(viewer.window.decorView)!!
+            fun videoWide() = script(web, "var v = document.getElementById('video'); v.videoWidth > v.videoHeight")
+            waitFor("o vídeo chegar girado") { videoWide() == (!wideBefore).toString() }
+            rotate()
+            waitFor("o vídeo girar com quem assiste conectado") { videoWide() == wideBefore.toString() }
+
+            // Em quem assiste: o Girar da página grava na câmera salva.
+            assertNull(SavedCameras.turn(SavedCameras.load(context), address, lens))
+            script(web, "document.getElementById('turn').click()")
+            waitFor("o giro ser salvo") { SavedCameras.turn(SavedCameras.load(context), address, lens) == 90 }
+
+            // Sem o armazenamento da página, o giro volta mesmo assim, pela câmera salva.
+            script(web, "localStorage.clear()")
+            instrumentation.runOnMainSync { viewer.finish() }
+            viewer = watch(address, state.code)
+            web = find(viewer.window.decorView)!!
+            waitFor("o giro salvo voltar") {
+                script(web, "document.getElementById('video').style.getPropertyValue('--turn') + " +
+                    "document.getElementById('frame').classList.contains('sideways')") == "\"90degtrue\""
+            }
+            instrumentation.runOnMainSync { viewer.finish() }
+        } finally {
+            // Volta a câmera para como estava.
+            repeat((4 - turns % 4) % 4) { rotate() }
+            SavedCameras.save(context, before)
+            instrumentation.runOnMainSync { home.finish() }
+        }
+    }
+
+    private fun watch(address: String, code: String): Activity {
+        val viewer = instrumentation.startActivitySync(
+            Intent(context, ViewerActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(ViewerActivity.EXTRA_URL, "http://$address/#$code"),
+        )
+        val web = find(viewer.window.decorView) ?: throw AssertionError("sem WebView")
+        waitFor("o vídeo ao vivo") {
+            script(web, "var w = document.getElementById('watch'), v = document.getElementById('video'); " +
+                "!!w && w.dataset.state === 'live' && v.videoWidth > 0") == "true"
+        }
+        return viewer
+    }
+
     private fun find(view: View): WebView? = when (view) {
         is WebView -> view
         is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
@@ -85,7 +162,7 @@ class ServerTest : InstrumentationTestCase() {
     }
 
     private fun waitFor(what: String, done: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + 30_000
+        val deadline = System.currentTimeMillis() + 90_000
         while (!done()) {
             if (System.currentTimeMillis() > deadline) fail("Esperei demais por $what")
             Thread.sleep(200)

@@ -106,6 +106,14 @@ class Android4Test : InstrumentationTestCase() {
         waitFor("a imagem aparecer") { (video.drawable as? BitmapDrawable)?.bitmap != null }
         picture("watch", 1_500)
         assertEquals(1, server.frames.viewers)
+
+        // Girar só na tela de quem assiste: a foto deita e o ajuste fica na câmera salva.
+        fun wide() = (video.drawable as BitmapDrawable).bitmap.let { it.width > it.height }
+        var before = false
+        ui { before = wide() }
+        click(R.id.turn)
+        waitFor("a imagem girar") { wide() != before }
+        assertTrue("giro salvo", SavedCameras.load(context)[0].turns.endsWith("=90"))
         click(R.id.leave)
         // Saiu: o som tem que parar de ser enviado, para o microfone desligar.
         waitFor("o servidor soltar o áudio") { !server.listening }
@@ -123,6 +131,7 @@ class Android4Test : InstrumentationTestCase() {
         ui { video.setImageDrawable(null) }
         ui { list.getChildAt(0).findViewById<Button>(R.id.open).performClick() }
         waitFor("a imagem voltar") { (video.drawable as? BitmapDrawable)?.bitmap != null }
+        assertEquals("voltou girada", !before, wide())
         click(R.id.leave)
         waitFor("o servidor soltar o áudio") { !server.listening }
     }

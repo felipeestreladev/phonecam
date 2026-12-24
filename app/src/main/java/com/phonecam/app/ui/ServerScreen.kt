@@ -212,6 +212,14 @@ private fun ColumnScope.OnAir(state: ServerState) {
         modifier = Modifier.entrance(3),
     )
 
+    AppButton(
+        "Girar imagem",
+        onClick = { ServerService.instance?.rotate() },
+        modifier = Modifier.entrance(3),
+        kind = ButtonKind.TONAL,
+        icon = AppIcons.Rotate,
+    )
+
     AppCard(Modifier.entrance(4)) {
         Text("Código de acesso", style = MaterialTheme.typography.titleMedium, color = Brand.Ink)
         CodeDisplay(state.code)

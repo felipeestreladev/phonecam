@@ -8,8 +8,30 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URL
 
-/** Uma câmera que já foi acessada. [device] é o nome que o aparelho anuncia na rede. */
-data class SavedCamera(val name: String, val address: String, val code: String, val device: String = "")
+/**
+ * Uma câmera que já foi acessada. [device] é o nome que o aparelho anuncia na rede e [turns] o giro
+ * escolhido para assistir cada lente, como "Traseira=90;Frontal=270".
+ */
+data class SavedCamera(
+    val name: String,
+    val address: String,
+    val code: String,
+    val device: String = "",
+    val turns: String = "",
+) {
+    /** Graus do giro salvo para a lente, ou null se nunca foi escolhido. */
+    fun turn(lens: String): Int? = turnMap()[lens]
+
+    fun withTurn(lens: String, degrees: Int): SavedCamera {
+        val all = turnMap() + (lens.replace(';', ' ').replace('=', ' ') to degrees)
+        return copy(turns = all.entries.joinToString(";") { "${it.key}=${it.value}" })
+    }
+
+    private fun turnMap(): Map<String, Int> = turns.split(';').mapNotNull {
+        val degrees = it.substringAfter('=', "").toIntOrNull() ?: return@mapNotNull null
+        it.substringBefore('=') to degrees
+    }.toMap()
+}
 
 /** A lista de câmeras salvas neste aparelho. */
 object SavedCameras {
@@ -27,12 +49,15 @@ object SavedCameras {
         context.getSharedPreferences("cameras", Context.MODE_PRIVATE).edit().putString("list", encode(list)).apply()
 
     fun encode(list: List<SavedCamera>): String = list.joinToString("\n") { camera ->
-        listOf(camera.name, camera.address, camera.code, camera.device).joinToString("\t") { it.replace(breaks, " ") }
+        listOf(camera.name, camera.address, camera.code, camera.device, camera.turns)
+            .joinToString("\t") { it.replace(breaks, " ") }
     }
 
     fun decode(text: String): List<SavedCamera> = text.split('\n').mapNotNull {
         val field = it.split('\t')
-        if (field.size == 4 && field[1].isNotEmpty()) SavedCamera(field[0], field[1], field[2], field[3]) else null
+        // Listas salvas antes do giro têm um campo a menos.
+        if (field.size < 4 || field[1].isEmpty()) return@mapNotNull null
+        SavedCamera(field[0], field[1], field[2], field[3], field.getOrElse(4) { "" })
     }
 
     /**
@@ -69,6 +94,12 @@ object SavedCameras {
 
     fun rename(list: List<SavedCamera>, address: String, name: String): List<SavedCamera> =
         list.map { if (it.address == address && name.isNotBlank()) it.copy(name = fit(name)) else it }
+
+    fun turn(list: List<SavedCamera>, address: String, lens: String): Int? =
+        list.firstOrNull { it.address == address }?.turn(lens)
+
+    fun setTurn(list: List<SavedCamera>, address: String, lens: String, degrees: Int): List<SavedCamera> =
+        list.map { if (it.address == address) it.withTurn(lens, degrees) else it }
 
     fun remove(list: List<SavedCamera>, address: String): List<SavedCamera> = list.filterNot { it.address == address }
 

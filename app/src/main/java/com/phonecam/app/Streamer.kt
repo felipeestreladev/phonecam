@@ -10,6 +10,7 @@ import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
 import org.webrtc.Camera2Enumerator
 import org.webrtc.CameraVideoCapturer
+import org.webrtc.CapturerObserver
 import org.webrtc.DefaultVideoDecoderFactory
 import org.webrtc.DefaultVideoEncoderFactory
 import org.webrtc.EglBase
@@ -62,6 +63,13 @@ class Streamer(
     var current: CameraInfo
         private set
 
+    private val prefs = context.getSharedPreferences("camera", Context.MODE_PRIVATE)
+
+    // Giro escolhido no celular-câmera, para quando ele fica preso deitado ou de cabeça para baixo.
+    // Vale para quem assiste, para as fotos e para a prévia; cada lente guarda o dela.
+    @Volatile
+    private var turn = 0
+
     private lateinit var factory: PeerConnectionFactory
     private lateinit var capturer: CameraVideoCapturer
     private lateinit var textureHelper: SurfaceTextureHelper
@@ -105,7 +113,8 @@ class Streamer(
         capturer = enumerator.createCapturer(current.id, cameraEvents)
         textureHelper = SurfaceTextureHelper.create("capture", egl.eglBaseContext)
         videoSource = factory.createVideoSource(false)
-        capturer.initialize(textureHelper, context, videoSource.capturerObserver)
+        turn = savedTurn(current)
+        capturer.initialize(textureHelper, context, turned(videoSource.capturerObserver))
         capturer.startCapture(WIDTH, HEIGHT, FPS)
         videoTrack = factory.createVideoTrack("video", videoSource)
 
@@ -119,6 +128,22 @@ class Streamer(
         audioTrack = factory.createAudioTrack("audio", audioSource)
         videoTrack.addSink(compatPictures)
         executor.scheduleWithFixedDelay({ runCatching(::watchOldViewers) }, 1, 1, TimeUnit.SECONDS)
+    }
+
+    private fun savedTurn(camera: CameraInfo) = prefs.getInt("turn:${camera.id}", 0)
+
+    /** Soma o giro à rotação que a câmera já informa em cada quadro, sem copiar a imagem. */
+    private fun turned(target: CapturerObserver) = object : CapturerObserver by target {
+        override fun onFrameCaptured(frame: VideoFrame) {
+            val extra = turn
+            val out = if (extra == 0) frame else VideoFrame(frame.buffer, (frame.rotation + extra) % 360, frame.timestampNs)
+            target.onFrameCaptured(out)
+        }
+    }
+
+    fun rotate() = onRtc {
+        turn = (turn + 90) % 360
+        prefs.edit().putInt("turn:${current.id}", turn).apply()
     }
 
     private fun watchOldViewers() {
@@ -176,6 +201,7 @@ class Streamer(
             object : CameraVideoCapturer.CameraSwitchHandler {
                 override fun onCameraSwitchDone(isFrontCamera: Boolean) = onRtc {
                     current = camera
+                    turn = savedTurn(camera)
                     onCameraChanged(camera)
                     peers.values.forEach { it.viewer.send(cameraMessage()) }
                 }
