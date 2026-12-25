@@ -15,8 +15,6 @@
 
 https://github.com/user-attachments/assets/ab42e0b1-332d-4b86-bff9-a17a08baa81e
 
-<p align="center"><sub>▶️ Veja como funciona em 1 minuto e 20 segundos. Ligue o som.</sub></p>
-
 ---
 
 ## Você conhece essa cena
